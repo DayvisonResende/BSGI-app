@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calendário de atividades</title>
+<meta name="claude:search" content="Mockup de app de calendário de atividades de uma comunidade religiosa, dividido em distritos e células, cada um com seu próprio calendário. Visitantes veem tudo sem senha, em grade mensal ou em lista estilo planilha, e um modo administrador permite cadastrar atividades e dar permissões de edição por célula ou distrito. Letras e botões grandes, cores por tipo de atividade, pensado para jovens e idosos.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121821);--ink:light-dark(#18202a,#eef2f6);--soft:light-dark(#5a6573,#a9b4c2);--line:light-dark(#d5dbe2,#2c3744);--panel:light-dark(#f3f6f9,#1a2330);--head:light-dark(#173a5e,#0c1f33);--acc:light-dark(#173a5e,#8cc2ff);--today:light-dark(#fff4c2,#3a3315);--gold:#f2b300}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;min-height:48px;border-radius:10px}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.scroll{overflow-x:auto}
+.btn{border:2px solid var(--acc);background:var(--bg);color:var(--acc);padding:0 18px;font-weight:700}
+.btn.main{background:var(--head);border-color:var(--head);color:#fff}
+.sw{width:18px;height:18px;border-radius:5px;flex:none;display:inline-block}
+.hint{font-size:15px;color:var(--soft);margin:0 0 6px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--head);color:#fff;padding:18px 0 20px}
+header .wrap{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
+header h1{margin:0;font-size:clamp(26px,4vw,36px);line-height:1.1}
+header p{margin:4px 0 0;color:#c9d9ea;font-size:16px}
+.hr{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.views{display:flex;background:#0e2843;border-radius:12px;padding:4px;gap:4px;flex-wrap:wrap}
+.views button{border:0;background:transparent;color:#fff;padding:0 16px;font-weight:700;font-size:18px}
+.views button[aria-pressed=true]{background:#fff;color:#173a5e}
+#entrar{background:transparent;border:2px solid #fff;color:#fff;padding:0 16px;font-weight:700}
+.adm{background:var(--gold);color:#1d1600;font-weight:700}
+.adm .wrap{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding-block:8px}
+.adm button{background:#1d1600;color:#fff;border:0;padding:0 16px;font-weight:700}
+</style>
+<header>
+  <div class="wrap">
+    <div>
+      <h1>Calendário de atividades</h1>
+      <p id="sub">Comunidade · mockup com dados de exemplo</p>
+    </div>
+    <div class="hr">
+      <div class="views" role="group" aria-label="Modo de visualização" id="views"></div>
+      <button id="entrar">🔒 Área do administrador</button>
+    </div>
+  </div>
+</header>
+<div class="adm" id="admBar" hidden>
+  <div class="wrap"><span id="admTxt"></span><button id="sair">Sair</button></div>
+</div>
+
+<style>
+.unit{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:18px 0 4px}
+.unit label{font-weight:700;font-size:20px}
+.unit select{font-size:20px;font-weight:700;padding:8px 12px;border:2px solid var(--acc);border-radius:10px;background:var(--bg);min-height:52px;max-width:100%}
+.tag{font-size:15px;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--panel);color:var(--soft)}
+.tag.ok{background:#1e7e34;color:#fff}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:12px 0 10px}
+.nav{display:flex;align-items:center;gap:10px}
+.nav button{width:52px;font-size:24px;border:2px solid var(--line);background:var(--bg);font-weight:700}
+.nav h2{margin:0;font-size:clamp(24px,3.4vw,32px);min-width:8.5em;text-align:center;text-transform:capitalize}
+.act{display:flex;gap:10px;flex-wrap:wrap}
+.legend{display:flex;flex-wrap:wrap;gap:8px;padding:6px 0 14px}
+.legend button{display:flex;align-items:center;gap:8px;border:2px solid var(--line);background:var(--bg);padding:0 14px;font-size:16px}
+.legend button[aria-pressed=false]{opacity:.45;text-decoration:line-through}
+</style>
+<main class="wrap">
+<div id="agenda">
+  <div class="unit">
+    <label for="unidade">Calendário de:</label>
+    <select id="unidade"></select>
+    <span class="tag" id="podeTag"></span>
+  </div>
+  <div class="bar">
+    <div class="nav">
+      <button id="prev" aria-label="Mês anterior">‹</button>
+      <h2 id="mes"></h2>
+      <button id="next" aria-label="Próximo mês">›</button>
+    </div>
+    <div class="act">
+      <button class="btn" id="hoje">Hoje</button>
+      <button class="btn main" id="novo" hidden>+ Nova atividade</button>
+    </div>
+  </div>
+  <p class="hint">Toque em uma cor para mostrar ou esconder aquele tipo de atividade.</p>
+  <div class="legend" id="legend"></div>
+
+<style>
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:2px solid var(--line);border-radius:12px;overflow:hidden}
+.wd{background:var(--panel);font-weight:700;text-align:center;padding:8px 2px;font-size:16px;border-bottom:2px solid var(--line)}
+.day{border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--bg);text-align:left;padding:6px;min-height:118px;display:flex;flex-direction:column;gap:4px;border-radius:0;align-items:stretch}
+.day:nth-child(7n+7){border-right:0}
+.day.out{background:var(--panel);color:var(--soft)}
+.day.today{background:var(--today)}
+.num{font-weight:700;font-size:18px}
+.today .num{background:var(--head);color:#fff;border-radius:999px;width:32px;height:32px;display:grid;place-items:center}
+.chip{display:block;color:#fff;font-size:14px;line-height:1.25;padding:3px 6px;border-radius:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.more{font-size:14px;color:var(--soft);font-weight:700}
+.dots{display:none;gap:4px;flex-wrap:wrap}
+.dots i{width:10px;height:10px;border-radius:50%}
+@media(max-width:700px){.day{min-height:64px;padding:4px;align-items:center}.chip,.more{display:none}.dots{display:flex;justify-content:center}.wd{font-size:14px}}
+</style>
+<section id="calView">
+  <div class="grid" id="grid"></div>
+  <p class="hint" style="margin:12px 0 30px">Toque em um dia para ver as atividades.</p>
+</section>
+
+<style>
+#listView{padding-bottom:30px}
+.search input{width:100%;font-size:18px;padding:10px 14px;border:2px solid var(--line);border-radius:10px;background:var(--bg);min-height:48px;margin-bottom:12px}
+table{width:100%;border-collapse:collapse;font-size:17px}
+th{background:var(--head);color:#fff;text-align:left;padding:12px 10px}
+td{padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr{cursor:pointer}
+tbody tr:nth-child(even){background:var(--panel)}
+tr.sep td{background:var(--bg);font-weight:700;font-size:19px;color:var(--acc);padding-top:18px;border-bottom:2px solid var(--acc)}
+td.tipo span{display:inline-flex;align-items:center;gap:8px;font-weight:700}
+.past{opacity:.55}
+@media(max-width:600px){table{font-size:16px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-left:8px solid var(--c,transparent);padding-left:8px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--soft);font-weight:400}.stack td:empty{display:none}.stack tr.sep{border:0;padding-left:0}.stack tr.sep td{padding-inline-start:0}.stack tr.sep td::before{display:none}}
+</style>
+<section id="listView" hidden>
+  <div class="search"><input id="busca" type="search" placeholder="Procurar atividade, local ou responsável" aria-label="Procurar"></div>
+  <div class="scroll">
+    <table class="stack" id="tabela">
+      <thead><tr><th>Data</th><th>Dia</th><th>Horário</th><th>Atividade</th><th>Tipo</th><th>Célula / distrito</th><th>Local</th><th>Responsável</th></tr></thead>
+      <tbody id="linhas"></tbody>
+    </table>
+  </div>
+</section>
+</div>
+
+<style>
+#permView{padding:20px 0 40px}
+#permView h2{font-size:30px;margin:0 0 4px}
+#permView h3{font-size:22px;margin:28px 0 10px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:14px}
+.card{background:var(--panel);border-radius:14px;padding:16px}
+.card .top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.card b{font-size:20px}
+.card .rm{border:2px solid var(--line);background:var(--bg);padding:0 12px;font-size:15px}
+.dist{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:17px}
+.ck input{width:24px;height:24px;accent-color:#173a5e}
+.ck.cel{padding-left:32px}
+.ck.dis{font-weight:700}
+.ck input:disabled+span{color:var(--soft)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.row input,.row select{font-size:18px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);min-height:50px;flex:1 1 220px}
+.tree{background:var(--panel);border-radius:14px;padding:14px 18px;margin-top:12px}
+.tree li{margin:4px 0}
+</style>
+<section id="permView" hidden>
+  <h2>Permissões de acesso</h2>
+  <p class="hint">Só o administrador principal vê esta tela. Marcar um distrito inteiro dá acesso a ele e a todas as células dele.</p>
+  <div class="cards" id="editores"></div>
+  <h3>Adicionar editor</h3>
+  <form class="row" id="fEditor"><input id="novoEd" required placeholder="Nome do editor"><button class="btn main">Adicionar editor</button></form>
+  <h3>Distritos e células</h3>
+  <form class="row" id="fDist"><input id="novoDist" required placeholder="Nome do novo distrito"><button class="btn">Criar distrito</button></form>
+  <form class="row" id="fCel" style="margin-top:10px"><input id="novaCel" required placeholder="Nome da nova célula"><select id="celPai" aria-label="Distrito da célula"></select><button class="btn">Criar célula</button></form>
+  <ul class="tree" id="arvore"></ul>
+</section>
+</main>
+
+<style>
+dialog{border:0;border-radius:16px;padding:0;width:min(520px,94vw);max-height:90vh;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#0009}
+dialog form{padding:22px;display:grid;gap:14px}
+dialog h3{margin:0;font-size:26px;line-height:1.2}
+dialog label{display:grid;gap:4px;font-weight:700}
+dialog input,dialog select{font-size:18px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);min-height:50px;font-weight:400}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.ok{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+#dia{width:min(640px,94vw)}
+.detail{padding:20px;background:var(--panel)}
+.dhead{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;margin-bottom:14px}
+.dhead .btn{flex:none}
+.detail .ok{margin-top:14px}
+.ev{display:flex;flex-wrap:wrap;gap:14px;background:var(--bg);border-radius:12px;padding:12px;margin-bottom:10px;border-left:10px solid}
+.ev time{font-size:26px;font-weight:700;min-width:3.4em}
+.ev b{font-size:20px;display:block}
+.ev .tp{display:inline-block;color:#fff;font-size:14px;font-weight:700;padding:2px 8px;border-radius:6px;margin:4px 0}
+.ev .meta{color:var(--soft);font-size:16px}
+.ev .x{margin-left:auto;border:2px solid var(--line);background:var(--bg);padding:0 12px;font-size:15px;align-self:center}
+.empty{color:var(--soft);margin:0}
+.conta{display:grid;gap:10px;padding:0 22px 22px}
+.conta button{text-align:left;border:2px solid var(--line);background:var(--panel);padding:12px 14px}
+.conta b{display:block;font-size:19px}
+.conta span{font-size:15px;color:var(--soft)}
+</style>
+<dialog id="dlg">
+  <form id="form" method="dialog">
+    <h3>Nova atividade</h3>
+    <label>Nome da atividade<input id="fTitulo" required placeholder="Ex.: Ensaio do coral"></label>
+    <label>Calendário<select id="fUn"></select></label>
+    <label>Tipo<select id="fTipo"></select></label>
+    <div class="two">
+      <label>Data<input id="fData" type="date" required></label>
+      <label>Horário<input id="fHora" type="time" required value="19:00"></label>
+    </div>
+    <label>Local<input id="fLocal" placeholder="Ex.: Casa da irmã Rute"></label>
+    <label>Responsável<input id="fResp" placeholder="Ex.: Irmã Lúcia"></label>
+    <div class="ok">
+      <button type="button" class="btn" id="cancelar">Cancelar</button>
+      <button type="submit" class="btn main">Salvar atividade</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="dia" aria-labelledby="diaT">
+  <div class="detail">
+    <div class="dhead"><h3 id="diaT"></h3><button class="btn" id="fechar">✕ Fechar</button></div>
+    <div id="detail"></div>
+    <div class="ok"><button class="btn main" id="novoDia">+ Nova atividade neste dia</button></div>
+  </div>
+</dialog>
+<dialog id="login" aria-labelledby="loginT">
+  <form method="dialog" style="padding-bottom:10px"><div class="dhead" style="margin:0"><h3 id="loginT">Entrar como administrador</h3><button class="btn" value="x">✕</button></div>
+  <p class="hint" style="margin:0">No app de verdade cada pessoa entraria com e-mail e senha. Neste mockup, basta escolher uma conta de exemplo.</p></form>
+  <div class="conta" id="contas"></div>
+</dialog>
+
+<script>
+new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true});
+{
+const TIPOS={
+  culto:{nome:'Culto / Missa',cor:'#1f5fbf'},
+  oracao:{nome:'Oração',cor:'#7b3fb2'},
+  estudo:{nome:'Estudo bíblico',cor:'#2e7d32'},
+  jovens:{nome:'Jovens',cor:'#d35400'},
+  social:{nome:'Ação social',cor:'#c0392b'},
+  festa:{nome:'Festa / Evento',cor:'#8a6d00'},
+  reuniao:{nome:'Reunião',cor:'#4b5563'}
+};
+const MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const DIAS=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[a,m,d]=s.split('-').map(Number);return new Date(a,m-1,d)};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=i=>document.getElementById(i);
+const hojeK=key(new Date());
+
+function exemplo(){
+  const un=[
+    {id:'sede',nome:'Igreja sede',tipo:'geral'},
+    {id:'d1',nome:'Distrito Norte',tipo:'distrito'},
+    {id:'c1',nome:'Célula Esperança',tipo:'celula',pai:'d1'},
+    {id:'c2',nome:'Célula Vida Nova',tipo:'celula',pai:'d1'},
+    {id:'d2',nome:'Distrito Sul',tipo:'distrito'},
+    {id:'c3',nome:'Célula Fé',tipo:'celula',pai:'d2'},
+    {id:'c4',nome:'Célula Graça',tipo:'celula',pai:'d2'},
+    {id:'d3',nome:'Distrito Centro',tipo:'distrito'},
+    {id:'c5',nome:'Célula Caminho',tipo:'celula',pai:'d3'}
+  ];
+  const us=[
+    {id:'u0',nome:'Pr. Marcos',papel:'admin',perms:[]},
+    {id:'u1',nome:'Ana Souza',papel:'editor',perms:['c1']},
+    {id:'u2',nome:'João Pereira',papel:'editor',perms:['d1']},
+    {id:'u3',nome:'Carla Lima',papel:'editor',perms:['c3','c4','sede']}
+  ];
+  const ev=[];let id=1;
+  const add=(un,data,hora,titulo,tipo,local,resp)=>ev.push({id:id++,un,data,hora,titulo,tipo,local,resp});
+  const cel={c1:[2,'Casa da família Souza','Ana Souza'],c2:[3,'Casa do irmão Tiago','Tiago Alves'],c3:[4,'Casa da irmã Rute','Rute Melo'],c4:[5,'Casa da família Lima','Carla Lima'],c5:[2,'Sala 3 da sede','Paulo Reis']};
+  const ini=new Date(2026,10,1),fim=new Date(2027,2,31);
+  for(let d=new Date(ini);d<=fim;d.setDate(d.getDate()+1)){
+    const k=key(d),w=d.getDay(),n=d.getDate();
+    if(w===0){add('sede',k,'09:00','Celebração da manhã','culto','Templo principal','Pe. Antônio');add('sede',k,'19:00','Celebração da noite','culto','Templo principal','Pr. Marcos')}
+    if(w===3)add('sede',k,'19:30','Grupo de oração','oracao','Capela','Dona Cida');
+    if(w===6)add('sede',k,'17:00','Encontro de jovens','jovens','Salão de festas','Júlia e Rafael');
+    for(const[c,[wd,loc,r]]of Object.entries(cel))if(w===wd)add(c,k,'20:00','Reunião da célula','estudo',loc,r);
+    if(w===6&&n<=7)add('d1',k,'08:30','Distribuição de cestas básicas','social','Pátio do Distrito Norte','João Pereira');
+    if(w===6&&n>7&&n<=14)add('d2',k,'15:00','Visita a famílias','social','Bairro Sul','Equipe do Distrito Sul');
+    if(w===2&&n<=7)add('d3',k,'19:30','Reunião de líderes do distrito','reuniao','Secretaria','Coordenação Centro');
+    if(w===1&&n<=7)add('d1',k,'19:30','Reunião de líderes do distrito','reuniao','Sala 1','João Pereira');
+  }
+  [['sede','2026-12-24','20:00','Celebração de Natal','festa','Templo principal','Pe. Antônio'],
+   ['sede','2026-12-25','10:00','Almoço de Natal comunitário','festa','Salão de festas','Equipe de eventos'],
+   ['sede','2026-12-31','22:00','Vigília de Ano Novo','oracao','Templo principal','Pr. Marcos'],
+   ['sede','2026-12-22','19:00','Ensaio do coral de Natal','festa','Templo principal','Maestro Davi'],
+   ['c1','2026-12-19','15:00','Visita ao asilo','social','Lar São Vicente','Ana Souza'],
+   ['c3','2026-12-27','16:00','Confraternização da célula','festa','Casa da irmã Rute','Rute Melo'],
+   ['sede','2027-01-06','19:30','Celebração dos Reis','culto','Templo principal','Pe. Antônio'],
+   ['d2','2027-01-16','09:00','Retiro do Distrito Sul','jovens','Chácara Esperança','Carla Lima'],
+   ['c2','2027-01-23','14:00','Mutirão na casa da irmã Neide','social','Rua das Flores','Tiago Alves'],
+   ['sede','2027-02-13','18:00','Festa da família','festa','Salão de festas','Equipe de eventos'],
+   ['d3','2027-03-20','08:00','Caminhada da fé','jovens','Saída na praça','Paulo Reis']
+  ].forEach(a=>add(...a));
+  return {un,us,ev};
+}
+
+const hot=window.claude?.hot;
+let S;
+function start(d){
+  const t=new Date(),x=d.un?d:exemplo();
+  S={un:x.un,us:x.us,ev:x.ev,ano:d.ano??t.getFullYear(),mes:d.mes??t.getMonth(),view:d.view||'cal',sel:d.sel||hojeK,off:d.off||[],busca:d.busca||'',filtro:d.filtro||'all',user:d.user||null};
+  hot?.snapshot(()=>S);
+  $('busca').value=S.busca;
+  $('fTipo').innerHTML=Object.entries(TIPOS).map(([k,t])=>`<option value="${k}">${t.nome}</option>`).join('');
+  bind();render();
+}
+
+const U=id=>S.un.find(u=>u.id===id);
+const eu=()=>S.us.find(u=>u.id===S.user);
+const isAdm=()=>eu()?.papel==='admin';
+function pode(unId){const u=eu();if(!u)return false;if(u.papel==='admin')return true;const p=U(unId)?.pai;return u.perms.includes(unId)||(p&&u.perms.includes(p))}
+const editaveis=()=>S.un.filter(u=>pode(u.id));
+function noFiltro(e){const f=S.filtro;if(f==='all')return true;if(e.un===f)return true;return U(f)?.tipo==='distrito'&&U(e.un)?.pai===f}
+const visiveis=()=>S.ev.filter(e=>!S.off.includes(e.tipo)&&noFiltro(e)).sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora));
+function acesso(u){if(u.papel==='admin')return 'Administrador principal · acesso a tudo';return u.perms.length?'Pode editar: '+u.perms.map(p=>U(p)?.nome+(U(p)?.tipo==='distrito'?' (inteiro)':'')).join(', '):'Sem acesso a nenhum calendário'}
+
+function opcoesUn(lista,todos){
+  const ok=id=>!lista||lista.some(u=>u.id===id);
+  let h=todos?'<option value="all">Todos os calendários</option>':'';
+  const g=S.un.find(u=>u.tipo==='geral');if(g&&ok(g.id))h+=`<option value="${g.id}">${esc(g.nome)}</option>`;
+  for(const d of S.un.filter(u=>u.tipo==='distrito')){
+    const cs=S.un.filter(c=>c.pai===d.id&&ok(c.id));
+    if(!ok(d.id)&&!cs.length)continue;
+    h+=`<optgroup label="${esc(d.nome)}">`+(ok(d.id)?`<option value="${d.id}">${esc(d.nome)}${todos?' (com células)':''}</option>`:'')+cs.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join('')+'</optgroup>';
+  }
+  return h;
+}
+
+function render(){
+  const u=eu();
+  if(S.view==='perm'&&!isAdm())S.view='cal';
+  $('views').innerHTML=[['cal','📅 Calendário'],['list','☰ Lista'],...(isAdm()?[['perm','👥 Permissões']]:[])].map(([k,n])=>`<button data-v="${k}" aria-pressed="${S.view===k}">${n}</button>`).join('');
+  $('entrar').hidden=!!u;
+  $('admBar').hidden=!u;
+  if(u)$('admTxt').textContent=`Modo administrador · ${u.nome} · ${acesso(u)}`;
+  $('sub').textContent=u?'Você está editando · mockup com dados de exemplo':'Aberto para todos, sem senha · mockup com dados de exemplo';
+  $('agenda').hidden=S.view==='perm';
+  $('permView').hidden=S.view!=='perm';
+  $('calView').hidden=S.view!=='cal';
+  $('listView').hidden=S.view!=='list';
+  $('unidade').innerHTML=opcoesUn(null,true);$('unidade').value=S.filtro;
+  const pt=$('podeTag');
+  if(!u)pt.hidden=true;else{pt.hidden=false;const p=S.filtro==='all'?editaveis().length>0:pode(S.filtro);pt.className='tag'+(p?' ok':'');pt.textContent=p?'✔ Você pode editar':'Somente leitura'}
+  $('novo').hidden=!u||!editaveis().length;
+  $('mes').textContent=MESES[S.mes]+' de '+S.ano;
+  $('legend').innerHTML=Object.entries(TIPOS).map(([k,t])=>`<button data-t="${k}" aria-pressed="${!S.off.includes(k)}"><span class="sw" style="background:${t.cor}"></span>${t.nome}</button>`).join('');
+  if(S.view==='cal')cal();else if(S.view==='list')lista();else perm();
+  if($('dia').open)detalhe();
+}
+
+function cal(){
+  const por={};visiveis().forEach(e=>(por[e.data]??=[]).push(e));
+  const p=new Date(S.ano,S.mes,1),ini=new Date(p);ini.setDate(1-p.getDay());
+  let h=DIAS.map(d=>`<div class="wd">${d.slice(0,3)}</div>`).join('');
+  for(let i=0;i<42;i++){
+    const d=new Date(ini);d.setDate(ini.getDate()+i);
+    if(i===35&&d.getMonth()!==S.mes)break;
+    const k=key(d),l=por[k]||[];
+    const cls=['day',d.getMonth()!==S.mes?'out':'',k===hojeK?'today':''].join(' ');
+    h+=`<button class="${cls}" data-d="${k}" aria-label="${d.getDate()} de ${MESES[d.getMonth()]}, ${l.length} atividades">
+      <span class="num">${d.getDate()}</span>
+      ${l.slice(0,3).map(e=>`<span class="chip" style="background:${TIPOS[e.tipo].cor}">${e.hora.replace(':00','h').replace(':','h')} ${esc(e.titulo)}</span>`).join('')}
+      ${l.length>3?`<span class="more">+${l.length-3} mais</span>`:''}
+      <span class="dots">${l.map(e=>`<i style="background:${TIPOS[e.tipo].cor}"></i>`).join('')}</span>
+    </button>`;
+  }
+  $('grid').innerHTML=h;
+}
+
+function abrirDia(k){S.sel=k;const d=parse(k);if(d.getMonth()!==S.mes||d.getFullYear()!==S.ano){S.ano=d.getFullYear();S.mes=d.getMonth()}render();detalhe();if(!$('dia').open)$('dia').showModal();$('fechar').focus()}
+
+function detalhe(){
+  const l=visiveis().filter(e=>e.data===S.sel),d=parse(S.sel);
+  $('diaT').textContent=`${DIAS[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]}${S.sel===hojeK?' (hoje)':''}`;
+  $('novoDia').hidden=!eu()||!editaveis().length;
+  $('detail').innerHTML=l.length?l.map(e=>{const t=TIPOS[e.tipo];return `<div class="ev" style="border-color:${t.cor}">
+     <time>${e.hora}</time>
+     <div><b>${esc(e.titulo)}</b><span class="tp" style="background:${t.cor}">${t.nome}</span>
+     <div class="meta">⛪ ${esc(U(e.un)?.nome)}<br>📍 ${esc(e.local)||'Local a definir'} · 👤 ${esc(e.resp)||'A definir'}</div></div>
+     ${pode(e.un)?`<button class="x" data-del="${e.id}">Excluir</button>`:''}</div>`}).join('')
+   :'<p class="empty">Nenhuma atividade neste dia.</p>';
+}
+
+function lista(){
+  const q=S.busca.trim().toLowerCase();
+  const l=visiveis().filter(e=>{const d=parse(e.data);return d.getFullYear()===S.ano&&d.getMonth()===S.mes})
+    .filter(e=>!q||[e.titulo,e.local,e.resp,TIPOS[e.tipo].nome,U(e.un)?.nome].join(' ').toLowerCase().includes(q));
+  let ult='',h='';
+  l.forEach(e=>{
+    const d=parse(e.data),t=TIPOS[e.tipo];
+    if(e.data!==ult){ult=e.data;h+=`<tr class="sep" data-d="${e.data}"><td colspan="8">${DIAS[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]}${e.data===hojeK?' (hoje)':''}</td></tr>`}
+    h+=`<tr class="${e.data<hojeK?'past':''}" data-d="${e.data}" style="--c:${t.cor}"><td>${pad(d.getDate())}/${pad(d.getMonth()+1)}</td><td>${DIAS[d.getDay()]}</td><td><b>${e.hora}</b></td><td>${esc(e.titulo)}</td><td class="tipo"><span><span class="sw" style="background:${t.cor}"></span>${t.nome}</span></td><td>${esc(U(e.un)?.nome)}</td><td>${esc(e.local)}</td><td>${esc(e.resp)}</td></tr>`;
+  });
+  $('linhas').innerHTML=h||'<tr><td colspan="8">Nenhuma atividade encontrada neste mês.</td></tr>';
+}
+
+function perm(){
+  const g=S.un.find(u=>u.tipo==='geral'),ds=S.un.filter(u=>u.tipo==='distrito');
+  $('editores').innerHTML=S.us.filter(u=>u.papel==='editor').map(u=>{
+    const ck=(un,cls,dis)=>`<label class="ck ${cls}"><input type="checkbox" data-u="${u.id}" data-un="${un.id}" ${u.perms.includes(un.id)||dis?'checked':''} ${dis?'disabled':''}><span>${esc(un.nome)}${un.tipo==='distrito'?' (distrito inteiro)':''}</span></label>`;
+    return `<div class="card"><div class="top"><div><b>${esc(u.nome)}</b><div class="hint" style="margin:0">Editor</div></div><button class="rm" data-rm="${u.id}">Remover</button></div>
+      ${g?`<div class="dist">${ck(g,'dis',false)}</div>`:''}
+      ${ds.map(d=>`<div class="dist">${ck(d,'dis',false)}${S.un.filter(c=>c.pai===d.id).map(c=>ck(c,'cel',u.perms.includes(d.id))).join('')}</div>`).join('')}
+    </div>`}).join('')||'<p class="empty">Nenhum editor cadastrado.</p>';
+  $('celPai').innerHTML=ds.map(d=>`<option value="${d.id}">${esc(d.nome)}</option>`).join('');
+  $('arvore').innerHTML=(g?`<li><b>${esc(g.nome)}</b></li>`:'')+ds.map(d=>`<li><b>${esc(d.nome)}</b><ul>${S.un.filter(c=>c.pai===d.id).map(c=>`<li>${esc(c.nome)}</li>`).join('')||'<li class="hint">Sem células ainda</li>'}</ul></li>`).join('');
+}
+
+function mudaMes(n){const d=new Date(S.ano,S.mes+n,1);S.ano=d.getFullYear();S.mes=d.getMonth();render()}
+function novaAtiv(data){
+  const ed=editaveis();if(!ed.length)return;
+  $('form').reset();$('fUn').innerHTML=opcoesUn(ed,false);
+  if(pode(S.filtro)&&S.filtro!=='all')$('fUn').value=S.filtro;
+  $('fData').value=data||S.sel;$('fHora').value='19:00';$('dlg').showModal();$('fTitulo').focus();
+}
+
+function bind(){
+  $('views').onclick=e=>{const b=e.target.closest('[data-v]');if(b){S.view=b.dataset.v;render()}};
+  $('unidade').onchange=e=>{S.filtro=e.target.value;render()};
+  $('prev').onclick=()=>mudaMes(-1);
+  $('next').onclick=()=>mudaMes(1);
+  $('hoje').onclick=()=>{const t=new Date();S.ano=t.getFullYear();S.mes=t.getMonth();render()};
+  $('legend').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;const k=b.dataset.t;S.off=S.off.includes(k)?S.off.filter(x=>x!==k):[...S.off,k];render()};
+  $('grid').onclick=e=>{const b=e.target.closest('[data-d]');if(b)abrirDia(b.dataset.d)};
+  $('linhas').onclick=e=>{const b=e.target.closest('[data-d]');if(b)abrirDia(b.dataset.d)};
+  $('fechar').onclick=()=>$('dia').close();
+  for(const d of ['dia','login','dlg'])$(d).addEventListener('click',e=>{if(e.target===$(d))$(d).close()});
+  $('novoDia').onclick=()=>{$('dia').close();novaAtiv(S.sel)};
+  $('novo').onclick=()=>novaAtiv();
+  $('detail').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;
+    if(b.dataset.c){S.ev=S.ev.filter(x=>x.id!==+b.dataset.del);render()}else{b.dataset.c=1;b.textContent='Confirmar?';b.style.borderColor='#c0392b';b.style.color='#c0392b'}};
+  $('busca').oninput=e=>{S.busca=e.target.value;lista()};
+  $('cancelar').onclick=()=>$('dlg').close();
+  $('form').onsubmit=e=>{e.preventDefault();
+    const n={id:Date.now(),un:$('fUn').value,data:$('fData').value,hora:$('fHora').value,titulo:$('fTitulo').value.trim(),tipo:$('fTipo').value,local:$('fLocal').value.trim(),resp:$('fResp').value.trim()};
+    if(!pode(n.un))return;
+    S.ev.push(n);S.sel=n.data;const d=parse(n.data);S.ano=d.getFullYear();S.mes=d.getMonth();$('dlg').close();render()};
+  $('entrar').onclick=()=>{$('contas').innerHTML=S.us.map(u=>`<button data-login="${u.id}"><b>${esc(u.nome)}</b><span>${esc(acesso(u))}</span></button>`).join('');$('login').showModal()};
+  $('contas').onclick=e=>{const b=e.target.closest('[data-login]');if(!b)return;S.user=b.dataset.login;$('login').close();render()};
+  $('sair').onclick=()=>{S.user=null;S.view=S.view==='perm'?'cal':S.view;render()};
+  $('editores').onchange=e=>{const c=e.target;if(!c.dataset.u)return;const u=S.us.find(x=>x.id===c.dataset.u),un=U(c.dataset.un);
+    u.perms=u.perms.filter(p=>p!==un.id);if(c.checked){u.perms.push(un.id);if(un.tipo==='distrito')u.perms=u.perms.filter(p=>U(p)?.pai!==un.id)}render()};
+  $('editores').onclick=e=>{const b=e.target.closest('[data-rm]');if(!b)return;
+    if(b.dataset.c){S.us=S.us.filter(u=>u.id!==b.dataset.rm);render()}else{b.dataset.c=1;b.textContent='Confirmar remoção?';b.style.color='#c0392b';b.style.borderColor='#c0392b'}};
+  $('fEditor').onsubmit=e=>{e.preventDefault();const n=$('novoEd').value.trim();if(!n)return;S.us.push({id:'u'+Date.now(),nome:n,papel:'editor',perms:[]});$('novoEd').value='';render()};
+  $('fDist').onsubmit=e=>{e.preventDefault();const n=$('novoDist').value.trim();if(!n)return;S.un.push({id:'d'+Date.now(),nome:n,tipo:'distrito'});$('novoDist').value='';render()};
+  $('fCel').onsubmit=e=>{e.preventDefault();const n=$('novaCel').value.trim();if(!n||!$('celPai').value)return;S.un.push({id:'c'+Date.now(),nome:n,tipo:'celula',pai:$('celPai').value});$('novaCel').value='';render()};
+  addEventListener('claude:export',e=>e.detail.setRows('#tabela',visiveis().map(x=>({Data:x.data,Horário:x.hora,Atividade:x.titulo,Tipo:TIPOS[x.tipo].nome,'Célula / distrito':U(x.un)?.nome,Local:x.local,Responsável:x.resp}))));
+}
+
+hot?.ready?hot.ready(start):start(hot?.data??{});
+}
+</script>
+</body>
+</html>
