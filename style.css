@@ -1,4 +1,4 @@
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121821);--ink:light-dark(#18202a,#eef2f6);--soft:light-dark(#5a6573,#a9b4c2);--line:light-dark(#d5dbe2,#2c3744);--panel:light-dark(#f3f6f9,#1a2330);--head:light-dark(#173a5e,#0c1f33);--acc:light-dark(#173a5e,#8cc2ff);--today:light-dark(#fff4c2,#3a3315);--gold:#f2b300;--bad:light-dark(#b3261e,#ff8a80);--good:#1e7e34}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121821);--ink:light-dark(#18202a,#eef2f6);--soft:light-dark(#5a6573,#a9b4c2);--line:light-dark(#d5dbe2,#2c3744);--panel:light-dark(#f3f6f9,#1a2330);--head:light-dark(#173a5e,#0c1f33);--prim:light-dark(#173a5e,#8cc2ff);--prim-ink:light-dark(#ffffff,#0b2038);--acc:light-dark(#173a5e,#8cc2ff);--today:light-dark(#fff4c2,#3a3315);--gold:#f2b300;--bad:light-dark(#b3261e,#ff8a80);--good:#1e7e34}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -13,7 +13,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .wrap{max-width:1240px;margin:0 auto;padding:0 16px}
 .scroll{overflow-x:auto}
 .btn{border:2px solid var(--acc);background:var(--bg);color:var(--acc);padding:0 18px;font-weight:700}
-.btn.main{background:var(--head);border-color:var(--head);color:#fff}
+.btn.main{background:var(--prim);border-color:var(--prim);color:var(--prim-ink)}
 .btn.bad{border-color:var(--bad);color:var(--bad)}
 .sw{width:18px;height:18px;border-radius:5px;flex:none;display:inline-block}
 .hint{font-size:15px;color:var(--soft);margin:0 0 6px}
@@ -65,7 +65,7 @@ header p{margin:4px 0 0;color:#c9d9ea;font-size:16px}
 .day.out{background:var(--panel);color:var(--soft)}
 .day.today{background:var(--today)}
 .num{font-weight:700;font-size:18px}
-.today .num{background:var(--head);color:#fff;border-radius:999px;width:32px;height:32px;display:grid;place-items:center}
+.today .num{background:var(--prim);color:var(--prim-ink);border-radius:999px;width:32px;height:32px;display:grid;place-items:center}
 .chip{display:block;color:#fff;font-size:14px;line-height:1.25;padding:3px 6px;border-radius:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .more{font-size:14px;color:var(--soft);font-weight:700}
 .dots{display:none;gap:4px;flex-wrap:wrap}
@@ -97,7 +97,7 @@ td.tipo span{display:inline-flex;align-items:center;gap:8px;font-weight:700}
 #permView h3{font-size:22px;margin:28px 0 10px}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .tabs button{border:2px solid var(--line);background:var(--bg);padding:0 18px;font-weight:700}
-.tabs button[aria-selected=true]{background:var(--head);border-color:var(--head);color:#fff}
+.tabs button[aria-selected=true]{background:var(--prim);border-color:var(--prim);color:var(--prim-ink)}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:14px}
 .card{background:var(--panel);border-radius:14px;padding:16px}
 .card .top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}
@@ -251,7 +251,7 @@ button:has(.material-symbols-outlined):not(.ev):not(.day),.tag:has(.material-sym
 dialog label.chk{display:inline-flex;font-weight:700;cursor:pointer}
 .chk input{position:absolute;opacity:0;width:1px;min-height:0}
 .chk span{display:inline-block;padding:6px 14px;border-radius:999px;border:2px solid var(--line);min-height:40px;line-height:26px}
-.chk input:checked+span{background:var(--head);color:#fff;border-color:var(--head)}
+.chk input:checked+span{background:var(--prim);color:var(--prim-ink);border-color:var(--prim)}
 .chk input:focus-visible+span{outline:3px solid var(--gold);outline-offset:2px}
 .yearbar{display:flex;align-items:center;gap:10px;padding:16px 0 4px}
 .yearbar h2{margin:0;font-size:30px;min-width:3.5em;text-align:center}
@@ -341,7 +341,7 @@ summary .info{margin-left:4px}
 .admbtns .material-symbols-outlined{font-size:20px}
 @media(max-width:700px){
   /* "Nova atividade" volta para a linha de botões, em vez de flutuar sobre o calendário */
-  #novo{position:static;box-shadow:none;background:var(--head);border-color:var(--head);color:#fff;min-height:44px;border-radius:10px;padding:0 14px;z-index:auto;flex:none}
+  #novo{position:static;box-shadow:none;background:var(--prim);border-color:var(--prim);color:var(--prim-ink);min-height:44px;border-radius:10px;padding:0 14px;z-index:auto;flex:none}
   .nav .info{width:34px;min-height:34px;border:0;background:transparent}
   /* faixa amarela compacta */
   .adm .wrap{padding-block:4px;gap:8px;flex-wrap:nowrap}
@@ -499,3 +499,63 @@ summary .info{margin-left:4px}
 .impav summary::-webkit-details-marker{display:none}
 .impav summary::after{content:'expand_more';font-family:'Material Symbols Outlined';font-size:24px;line-height:1;margin-left:auto;font-feature-settings:'liga'}
 .impav[open] summary::after{transform:rotate(180deg)}
+
+/* ===== logo ===== */
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.logo{flex:none;width:46px;height:46px;border-radius:12px;background:#fff;padding:5px;box-shadow:0 1px 4px #0004}
+.brand h1,.brand p{min-width:0}
+@media(max-width:700px){.logo{width:40px;height:40px;padding:4px;border-radius:10px}.brand{gap:10px}}
+
+
+/* ===== v38: celular mais compacto (calendário sobe) e áreas de toque de 44 px ===== */
+.info{position:relative}
+.info::after{content:'';position:absolute;inset:-6px}           /* área de toque 44 px sem aumentar o desenho */
+@media(max-width:700px){
+  .unit{padding:8px 0 0;gap:8px}
+  .unit select{min-height:46px;font-size:17px;padding:4px 10px}
+  .unit select#divisao{flex:1 1 100%}
+  #podeTag{display:none}
+  .bar{flex-wrap:nowrap;gap:6px;padding:8px 0 2px}
+  .nav{flex:1 1 auto;gap:2px;min-width:0}
+  .nav h2{font-size:20px;flex:1 1 auto}
+  .nav button{width:42px;min-height:44px}
+  .nav .info{display:none}
+  .act{flex:none;gap:6px}
+  #hoje{flex:none}
+  .act .btn{min-height:44px;padding:0 12px}
+  #novo{width:48px;padding:0;justify-content:center}
+  #novo .lbl{display:none}
+  .legend{padding:2px 0 8px}
+  .legend button{min-height:44px}
+}
+
+/* correções do bloco v38 */
+.hoje-ic{display:none}
+@media(max-width:700px){
+  #nav .info{display:none}                                   /* mais específico que a regra de ícones em botões */
+  .legend{padding-block:2px 8px}                              /* mantém o recuo lateral da legenda */
+  #hoje{width:46px;padding:0;justify-content:center}
+  #hoje .lbl{display:none}
+  #hoje .hoje-ic{display:inline-block}
+  .nav button{width:38px}
+  .nav h2{font-size:clamp(15px,4.5vw,20px);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+@media(max-width:700px){.legend{padding-inline:16px;scroll-padding-inline:16px}}
+
+
+/* ===== v44: trecho do título nas células do mês (celular) ===== */
+.chip .ch{font-style:normal}
+.more.mm{display:none}
+@media(max-width:700px){
+  .day{min-height:84px;padding:3px 2px;align-items:stretch;gap:2px}
+  .numrow{justify-content:center}
+  .chip{display:block;font-size:10px;line-height:1.25;padding:2px 3px;border-radius:4px;font-weight:700;letter-spacing:-.1px}
+  .chip .ch{display:none}                 /* sem a hora: sobra espaço para o título */
+  .chip.c3,.more.dd{display:none}         /* no celular: 2 atividades + "+N" */
+  .more.mm{display:block;font-size:11px;text-align:center;line-height:1.1}
+  .dots{display:none}
+  .faixa{height:5px}
+}
+
+.chip .tg{font-style:normal}
+@media(max-width:700px){.chip .tg{display:none}}

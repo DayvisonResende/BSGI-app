@@ -27,7 +27,7 @@ const inf = k => `<button type="button" class="info" data-ajuda="${k}" aria-labe
 const AJUDA = {
   filtros: ['Como escolher o calendário', 'Escolha de quem é o calendário que você quer ver.\n\n• Cada calendário mostra as atividades dele e também as das unidades acima dele (ex.: o que a coordenação decidiu para todos).\n• "Incluir também as unidades abaixo" mostra ainda as atividades das unidades que estão dentro dele.\n• "Divisões" mostra só o que é de uma divisão (ex.: JS). Atividades sem divisão aparecem sempre.'],
   calendario: ['Como ler o calendário', 'Toque em um dia para ver as atividades dele (e criar uma nova, se você tiver permissão).\n\n• Barra colorida no dia = período (ex.: recesso, semana da juventude) ou feriado.\n• Estrela = data comemorativa daquele dia.\n• Atividades de vários dias aparecem em todos os dias.\n• Use as setas (ou ← →) para trocar de mês.'],
-  legenda: ['Cores das atividades', 'Cada cor é um tipo de atividade. Toque em uma cor para esconder ou mostrar aquele tipo.\n\nO administrador cria e muda os tipos em Admin → Tipos e divisões.'],
+  legenda: ['Cores e símbolos do calendário', 'Cada cor é um tipo de atividade. Toque em uma cor para esconder ou mostrar aquele tipo.\n\nNo calendário:\n• Toque em um dia para ver as atividades (e criar uma nova, se você tiver permissão).\n• Pontinhos (no celular) ou etiquetas = atividades do dia.\n• Barra colorida = período (ex.: recesso, semana da juventude) ou feriado.\n• Estrela = data comemorativa.\n• Atividades de vários dias aparecem em todos os dias.\n\nO administrador cria e muda os tipos em Admin → Tipos e divisões.'],
   orientacoes: ['Orientações do mês', 'Avisos que valem para o mês inteiro (ex.: "Realizar reunião para convidados").\n\nQuem tem permissão cadastra em Marcos → Orientações do mês.'],
   f_unidade: ['Calendário da atividade', 'Escolha de qual calendário é a atividade.\n\nEla aparece nesse calendário e em todos os que estão abaixo dele (ex.: uma atividade da regional aparece também nos distritos dela).\n\nVocê só vê as unidades que a administração liberou para você.'],
   f_tipo: ['Tipo', 'Define a cor da atividade no calendário (ex.: Celebração, Reunião).'],
@@ -663,6 +663,9 @@ function orientacoes() {
 }
 
 function chipHora(e) { return e.hs === 'definido' ? hh(e.ini) + ' ' : ''; }
+/* separa a sigla do começo do título ("[CLP] Dia dos..." -> "[CLP] " + "Dia dos...") para o celular mostrar só o nome */
+function partesTitulo(t) { const m = String(t).match(/^((?:\[[^\]]+\]\s*|\([^)]+\)\s*)+)(.+)$/); return m ? [m[1], m[2]] : ['', String(t)]; }
+const chipTexto = e => { const [tg, resto] = partesTitulo(e.titulo); return `<i class="ch">${chipHora(e)}</i>${tg ? `<i class="tg">${esc(tg)}</i>` : ''}${esc(resto)}`; };
 
 function cal() {
   const evs = visiveis(), por = {};
@@ -680,8 +683,9 @@ function cal() {
     h += `<button class="${cls}" data-d="${k}" ${faixas.length ? `style="--pc:${esc(faixas[0].cor)}"` : ''} aria-label="${d.getDate()} de ${MESES[d.getMonth()]}, ${l.length} atividades${nomes ? '. ' + esc(nomes) : ''}">
       <span class="numrow"><span class="num">${d.getDate()}</span>${estrela ? `<span class="star" title="${esc(ms.filter(m => m.cat === 'comemorativa').map(m => m.t).join('; '))}">${ic('star')}</span>` : ''}</span>
       ${faixas.slice(0, 2).map(m => `<span class="faixa" style="background:${esc(m.cor)};color:${txt(m.cor)}">${(m.ini === k || d.getDay() === 0 || i === 0) ? esc(m.t) : '&nbsp;'}</span>`).join('')}
-      ${l.slice(0, 3).map(e => `<span class="chip" style="background:${esc(T(e.tipo).cor)};color:${corTxt(T(e.tipo).cor)}">${chipHora(e)}${esc(e.titulo)}</span>`).join('')}
-      ${l.length > 3 ? `<span class="more">+${l.length - 3} mais</span>` : ''}
+      ${l.slice(0, 3).map((e, n) => `<span class="chip${n === 2 ? ' c3' : ''}" style="background:${esc(T(e.tipo).cor)};color:${corTxt(T(e.tipo).cor)}">${chipTexto(e)}</span>`).join('')}
+      ${l.length > 3 ? `<span class="more dd">+${l.length - 3} mais</span>` : ''}
+      ${l.length > 2 ? `<span class="more mm">+${l.length - 2}</span>` : ''}
       <span class="dots">${l.map(e => `<i style="background:${esc(T(e.tipo).cor)}"></i>`).join('')}</span>
     </button>`;
   }

@@ -2,8 +2,8 @@
    Estratégia: REDE PRIMEIRO. Sempre tenta buscar a versão nova do app (por isso as atualizações
    chegam logo) e só usa a cópia guardada se estiver sem internet. Os dados do Supabase
    (outro domínio) NUNCA passam por aqui: o calendário só aparece com internet. */
-const VERSAO = 'nittei-v1';
-const BASICO = ['./', 'index.html', 'style.css', 'app.js', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png'];
+const VERSAO = 'nittei-v3';
+const BASICO = ['./', 'index.html', 'style.css', 'app.js', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/logo-96.png', 'icons/favicon-32.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSAO).then(c => c.addAll(BASICO)).then(() => self.skipWaiting()));
