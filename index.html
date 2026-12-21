@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400..700,0..1,0&display=block">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 
@@ -30,7 +30,7 @@
   </div>
 </header>
 <div class="adm" id="admBar" hidden>
-  <div class="wrap"><span id="admTxt"></span><button id="sair">Sair</button></div>
+  <div class="wrap"><span id="admTxt"></span><span class="admbtns"><button id="trocarSenha" hidden>Trocar senha</button><button id="sair">Sair</button></span></div>
 </div>
 <div class="demo" id="demoBar" hidden>
   <div class="wrap">Modo demonstração: os dados ficam só neste navegador. Para usar de verdade, preencha o arquivo <b>config.js</b> com os dados do Supabase.</div>
@@ -42,14 +42,14 @@
     <label for="unidade">Calendário de:</label>
     <select id="unidade"></select>
     <select id="divisao" aria-label="Filtrar por divisão"></select>
-    <span class="tag" id="podeTag"></span>
+    <span class="tag" id="podeTag"></span><button type="button" class="info" data-ajuda="filtros" aria-label="O que é isto?" title="O que é isto?"><span class="material-symbols-outlined" aria-hidden="true">info</span></button>
     <label class="ck mini" id="abaixoL"><input type="checkbox" id="abaixo"><span>Incluir também as unidades abaixo</span></label>
   </div>
   <div class="bar">
     <div class="nav" id="nav">
       <button id="prev" aria-label="Mês anterior"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
       <h2 id="mes" aria-live="polite"></h2>
-      <button id="next" aria-label="Próximo mês"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+      <button id="next" aria-label="Próximo mês"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button><button type="button" class="info" data-ajuda="calendario" aria-label="O que é isto?" title="O que é isto?"><span class="material-symbols-outlined" aria-hidden="true">info</span></button>
     </div>
     <div class="act">
       <button class="btn" id="hoje">Hoje</button>
@@ -60,7 +60,7 @@
   <p class="hint">Toque em uma cor para mostrar ou esconder aquele tipo de atividade.</p>
   <div class="legend" id="legend"></div>
   <div id="status" class="status" role="status" hidden></div>
-  <details class="orient" id="orient" hidden><summary id="orientT"></summary><ul id="orientL"></ul></details>
+  <details class="orient" id="orient" hidden><summary><span id="orientT"></span> <button type="button" class="info" data-ajuda="orientacoes" aria-label="O que é isto?" title="O que é isto?"><span class="material-symbols-outlined" aria-hidden="true">info</span></button></summary><ul id="orientL"></ul></details>
 
   <section id="calView">
     <div class="grid" id="grid"></div>
@@ -95,32 +95,32 @@
   </div>
   <p class="hint" style="display:block">Períodos aparecem como faixa colorida no calendário. Datas anuais repetem todo ano. Orientações aparecem no topo do mês.</p>
 
-  <h3>Períodos e feriados</h3>
+  <h3>Períodos e feriados <button type="button" class="info" data-ajuda="m_periodos" aria-label="O que é isto?" title="O que é isto?"><span class="material-symbols-outlined" aria-hidden="true">info</span></button></h3>
   <div class="list" id="mPer"></div>
   <form class="mform" id="fPer">
     <input type="hidden" id="pId">
     <div class="row"><input id="pTitulo" required maxlength="120" placeholder="Nome (ex.: Semana da Juventude Soka)"><select id="pCat" aria-label="Categoria"><option value="periodo">Período</option><option value="feriado">Feriado / Dia da Família</option></select></div>
     <div class="row"><label class="fld">De<input id="pIni" type="date" required></label><label class="fld">Até<input id="pFim" type="date" required></label><label class="fld">Cor<input id="pCor" type="color" value="#f2b300"></label></div>
-    <div class="row"><label class="fld grow">Vale para<select id="pUn"></select></label></div>
+    <div class="row"><label class="fld grow"><span class="lt">Vale para<button type="button" class="info" data-ajuda="m_vale" aria-label="O que é isto?" title="O que é isto?"><span class="material-symbols-outlined" aria-hidden="true">info</span></button></span><select id="pUn"></select></label></div>
     <div class="row"><button class="btn main" id="pOk">Adicionar período</button><button type="button" class="btn" id="pCancel" hidden>Cancelar edição</button></div>
   </form>
 
-  <h3>Datas anuais</h3>
+  <h3>Datas anuais <button type="button" class="info" data-ajuda="m_anuais" aria-label="O que é isto?" title="O que é isto?"><span class="material-symbols-outlined" aria-hidden="true">info</span></button></h3>
   <div class="list" id="mCom"></div>
   <form class="mform" id="fCom">
     <input type="hidden" id="cId">
     <div class="row"><input id="cTitulo" required maxlength="120" placeholder="Nome (ex.: Fundação da SGI (26/01/1975))"></div>
     <div class="row"><label class="fld">Dia<input id="cDia" type="number" min="1" max="31" required></label><label class="fld">Mês<select id="cMes"></select></label><label class="fld">Tipo<select id="cCat"><option value="comemorativa">Data comemorativa</option><option value="feriado">Feriado fixo</option></select></label></div>
-    <div class="row"><label class="fld grow">Vale para<select id="cUn"></select></label></div>
+    <div class="row"><label class="fld grow"><span class="lt">Vale para<button type="button" class="info" data-ajuda="m_vale" aria-label="O que é isto?" title="O que é isto?"><span class="material-symbols-outlined" aria-hidden="true">info</span></button></span><select id="cUn"></select></label></div>
     <div class="row"><button class="btn main" id="cOk">Adicionar data</button><button type="button" class="btn" id="cCancel" hidden>Cancelar edição</button></div>
   </form>
 
-  <h3>Orientações do mês</h3>
+  <h3>Orientações do mês <button type="button" class="info" data-ajuda="m_orient" aria-label="O que é isto?" title="O que é isto?"><span class="material-symbols-outlined" aria-hidden="true">info</span></button></h3>
   <div class="list" id="mOri"></div>
   <form class="mform" id="fOri">
     <input type="hidden" id="oId">
     <div class="row"><textarea id="oTexto" required maxlength="300" rows="2" placeholder="Ex.: Realizar reunião para convidados e agendar entrevista"></textarea></div>
-    <div class="row"><label class="fld">De<select id="oMi"></select></label><label class="fld">Até<select id="oMf"></select></label><label class="fld grow">Vale para<select id="oUn"></select></label></div>
+    <div class="row"><label class="fld">De<select id="oMi"></select></label><label class="fld">Até<select id="oMf"></select></label><label class="fld grow"><span class="lt">Vale para<button type="button" class="info" data-ajuda="m_vale" aria-label="O que é isto?" title="O que é isto?"><span class="material-symbols-outlined" aria-hidden="true">info</span></button></span><select id="oUn"></select></label></div>
     <div class="row"><button class="btn main" id="oOk">Adicionar orientação</button><button type="button" class="btn" id="oCancel" hidden>Cancelar edição</button></div>
   </form>
 </section>
@@ -140,15 +140,15 @@
     <h3 id="formT">Nova atividade</h3>
     <label>Nome da atividade<input id="fTitulo" required maxlength="120" placeholder="Ex.: Ensaio do coral"></label>
     <div class="two">
-      <label>Calendário<select id="fUn"></select></label>
-      <label>Tipo<select id="fTipo"></select></label>
+      <label><span class="lt">Calendário<button type="button" class="info" data-ajuda="f_unidade" aria-label="O que é isto?" title="O que é isto?"><span class="material-symbols-outlined" aria-hidden="true">info</span></button></span><select id="fUn"></select></label>
+      <label><span class="lt">Tipo<button type="button" class="info" data-ajuda="f_tipo" aria-label="O que é isto?" title="O que é isto?"><span class="material-symbols-outlined" aria-hidden="true">info</span></button></span><select id="fTipo"></select></label>
     </div>
-    <fieldset id="fDivsBox" class="chips" hidden><legend>Divisões <small>(deixe vazio se for para todos)</small></legend><div id="fDivs"></div></fieldset>
+    <fieldset id="fDivsBox" class="chips" hidden><legend>Divisões <small>(deixe vazio se for para todos)</small> <button type="button" class="info" data-ajuda="f_divisoes" aria-label="O que é isto?" title="O que é isto?"><span class="material-symbols-outlined" aria-hidden="true">info</span></button></legend><div id="fDivs"></div></fieldset>
     <div class="two">
-      <label>Data<input id="fData" type="date" required></label>
-      <label>Termina em <small>(se durar vários dias)</small><input id="fAteData" type="date"></label>
+      <label><span class="lt">Data<button type="button" class="info" data-ajuda="f_data" aria-label="O que é isto?" title="O que é isto?"><span class="material-symbols-outlined" aria-hidden="true">info</span></button></span><input id="fData" type="date" required></label>
+      <label><span class="lt">Termina em <small>(se durar vários dias)</small><button type="button" class="info" data-ajuda="f_termina" aria-label="O que é isto?" title="O que é isto?"><span class="material-symbols-outlined" aria-hidden="true">info</span></button></span><input id="fAteData" type="date"></label>
     </div>
-    <label>Horário<select id="fHs">
+    <label><span class="lt">Horário<button type="button" class="info" data-ajuda="f_horario" aria-label="O que é isto?" title="O que é isto?"><span class="material-symbols-outlined" aria-hidden="true">info</span></button></span><select id="fHs">
       <option value="definido">Com horário</option>
       <option value="dia_inteiro">Dia inteiro (sem horário)</option>
       <option value="a_definir">Horário a definir</option>
@@ -158,19 +158,19 @@
       <label>Fim <small>(opcional)</small><input id="fFim" type="time"></label>
     </div>
     <div class="two">
-      <label>Modalidade<select id="fModal"><option value="">Não informar</option><option value="presencial">Presencial</option><option value="online">Online / virtual</option><option value="hibrido">Presencial e online</option></select></label>
+      <label><span class="lt">Modalidade<button type="button" class="info" data-ajuda="f_modal" aria-label="O que é isto?" title="O que é isto?"><span class="material-symbols-outlined" aria-hidden="true">info</span></button></span><select id="fModal"><option value="">Não informar</option><option value="presencial">Presencial</option><option value="online">Online / virtual</option><option value="hibrido">Presencial e online</option></select></label>
       <label>Local<input id="fLocal" maxlength="150" placeholder="Ex.: Casa da irmã Rute"></label>
     </div>
     <div class="two">
       <label>Responsável<input id="fResp" maxlength="100" placeholder="Ex.: Irmã Lúcia"></label>
-      <label>Quem realiza <small>(opcional)</small><input id="fReal" maxlength="100" placeholder="Ex.: Cada RM, por polo"></label>
+      <label><span class="lt">Quem realiza <small>(opcional)</small><button type="button" class="info" data-ajuda="f_realiza" aria-label="O que é isto?" title="O que é isto?"><span class="material-symbols-outlined" aria-hidden="true">info</span></button></span><input id="fReal" maxlength="100" placeholder="Ex.: Cada RM, por polo"></label>
     </div>
     <label>Observações <small>(opcional)</small><textarea id="fDesc" rows="2" maxlength="500" placeholder="Ex.: Levar um prato de doce"></textarea></label>
     <div id="repBox" class="two">
-      <label>Repetir<select id="fRep"></select></label>
+      <label><span class="lt">Repetir<button type="button" class="info" data-ajuda="f_repetir" aria-label="O que é isto?" title="O que é isto?"><span class="material-symbols-outlined" aria-hidden="true">info</span></button></span><select id="fRep"></select></label>
       <label id="repAteL" hidden>Repetir até<input id="fAte" type="date"></label>
     </div>
-    <label class="ck" id="serieBox" hidden><input type="checkbox" id="fSerie"><span>Aplicar também às próximas atividades desta repetição</span></label>
+    <label class="ck" id="serieBox" hidden><input type="checkbox" id="fSerie"><span>Aplicar também às próximas atividades desta repetição</span><button type="button" class="info" data-ajuda="f_serie" aria-label="O que é isto?" title="O que é isto?"><span class="material-symbols-outlined" aria-hidden="true">info</span></button></label>
     <p class="erro" id="formErro" role="alert" hidden></p>
     <div class="ok">
       <button type="button" class="btn" id="cancelar">Cancelar</button>
@@ -197,6 +197,15 @@
   </div>
 </dialog>
 
+<!-- Ajuda (botão i) -->
+<dialog id="ajuda" aria-labelledby="ajudaT">
+  <div class="loginbox">
+    <h3 id="ajudaT"></h3>
+    <p id="ajudaD" class="ajuda-txt"></p>
+    <div class="ok"><button class="btn main" id="ajudaOk">Entendi</button></div>
+  </div>
+</dialog>
+
 <!-- Confirmação -->
 <dialog id="ask" aria-labelledby="askT">
   <div class="loginbox">
@@ -207,7 +216,7 @@
 </dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=7"></script>
-<script src="app.js?v=7"></script>
+<script src="config.js?v=10"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

@@ -300,3 +300,24 @@ dialog label.chk{display:inline-flex;font-weight:700;cursor:pointer}
   .mrow .sw{margin-top:6px}
   .mrow .rowbtns{flex-direction:column}
 }
+.admbtns{display:flex;gap:8px;flex-wrap:wrap}
+
+.conv{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--bg);border:2px dashed var(--line);font-size:16px;display:grid;gap:6px}
+.conv.ok{border:0;color:var(--good);font-weight:700;display:flex;gap:6px;align-items:center;padding:4px 0;background:none}
+.conv code{font-size:20px;font-weight:700;letter-spacing:.08em;background:var(--panel);padding:2px 8px;border-radius:6px}
+.rowbtns2{display:flex;gap:8px;flex-wrap:wrap}
+.rowbtns2 .btn{min-height:42px;padding:0 12px;font-size:15px}
+
+/* ===== botão de ajuda (i) ===== */
+.info{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;min-height:32px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--acc);vertical-align:middle;flex:none}
+.info:hover{background:var(--panel)}
+.info .material-symbols-outlined{font-size:22px;font-variation-settings:'FILL' 1,'wght' 500,'GRAD' 0,'opsz' 24}
+.lt{display:flex;align-items:center;gap:2px;flex-wrap:wrap}
+#mes+.info,.nav .info{margin-left:-4px}
+h3 .info{margin-left:2px}
+.hint .info{margin-right:2px}
+.ajuda-txt{margin:0;white-space:pre-line;font-size:18px;line-height:1.55}
+#ajuda{width:min(520px,94vw)}
+summary .info{margin-left:4px}
+@media(max-width:700px){.nav .info{width:36px;min-height:36px}.unit .info{margin-left:0}}
+@media print{.info{display:none!important}}

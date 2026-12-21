@@ -18,18 +18,24 @@
 --         computador use http://localhost:5500 (ou a porta que usar).
 --       • Redirect URLs: adicione o mesmo endereço (usado nos e-mails
 --         de confirmação e de recuperação de senha).
---  6. (Opcional) Authentication → Providers → Email: desligue
---     "Confirm email" se quiser que as pessoas entrem logo após criar
---     a conta, sem precisar clicar no link do e-mail.
+--  6. CONTAS POR CONVITE (funciona no plano gratuito, sem enviar e-mail):
+--       • Authentication → Sign In / Providers: deixe "Allow new users to
+--         sign up" LIGADO e "Confirm email" DESLIGADO. O banco só aceita
+--         cadastro com e-mail + código de convite (ver MIGRAÇÃO v4), então
+--         ninguém consegue criar conta sem ter sido convidado.
+--       • Rode este arquivo e depois:
+--             select email, convite from public.membros where convite is not null;
+--         Abra o app com ?convite=CODIGO (ou "Primeiro acesso") e crie a
+--         conta DEV e a do administrador com a senha que você escolher.
+--       • Depois disso, o administrador cadastra as pessoas em Administração →
+--         Pessoas e envia o convite (link + código) pelo WhatsApp.
+--       • Em config.js deixe PERMITIR_CADASTRO: true.
 --  2b. Troque também o e-mail da conta DEV (seção "CONTA DEV").
---      IMPORTANTE: crie as contas dev/administrador no app LOGO após rodar
---      o SQL e mantenha "Confirm email" LIGADO: quem registrar primeiro um
---      e-mail cadastrado aqui passa a ter aquele papel.
---  7. Abra o app, clique em "Entrar → Criar conta" usando o e-mail do
---     administrador. Pronto: aparece a aba "Administração".
+--  7. Abra o app e entre com o e-mail e a senha do administrador (ou da conta
+--     DEV). Pronto: aparece a aba "Administração".
 --  8. Na Administração: crie distritos e células, cadastre as pessoas
 --     (nome + e-mail) e marque quais calendários cada uma pode editar.
---     Cada pessoa cria a própria conta no app com o MESMO e-mail.
+--     Cada pessoa cria a conta pelo convite, com o MESMO e-mail cadastrado aqui.
 --
 --  ESTRUTURA DO ARQUIVO
 --    • Versão 1  (início): tabelas, segurança e dados básicos.
@@ -38,7 +44,8 @@
 --      anuais e orientações do mês. Roda por cima da versão 1, tanto
 --      em projeto novo quanto em um que já tinha dados.
 --    • Versão 3  (MIGRAÇÃO v3): conta DEV de manutenção (invisível).
---    Novas mudanças no banco devem entrar como "MIGRAÇÃO v4" etc.,
+--    • Versão 4  (MIGRAÇÃO v4): convites para criar contas pelo app.
+--    Novas mudanças no banco devem entrar como "MIGRAÇÃO v5" etc.,
 --    no fim do arquivo (antes de ADMINISTRADOR).
 --
 --  SEGURANÇA: a chave "anon" pode ficar no front-end porque todas as
@@ -498,6 +505,47 @@ create policy membros_admin on public.membros for all to authenticated
 -- limpeza: remove o administrador de exemplo caso tenha ficado de execuções anteriores
 delete from public.membros where email = 'seu-email@exemplo.com';
 
+-- =====================================================================
+--  MIGRAÇÃO v4 — convites (criar contas pelo app, sem e-mail)
+--  O administrador cadastra a pessoa em Administração → Pessoas; o app gera
+--  um código. A pessoa abre o link do convite, escolhe a própria senha e
+--  entra. O banco só aceita cadastro (auth.users) com e-mail + código válidos
+--  (uso único, vale 7 dias). Exige: "Allow new users to sign up" LIGADO e
+--  "Confirm email" DESLIGADO no Supabase (o trigger é quem protege).
+--  Contas criadas pelo painel do Supabase (Add user) NÃO passam por este
+--  trigger: use o convite. Se precisar desligar a regra:
+--     drop trigger if exists exigir_convite on auth.users;
+-- =====================================================================
+alter table public.membros add column if not exists convite        text;
+alter table public.membros add column if not exists convite_expira timestamptz;
+
+create or replace function public.validar_convite() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  m   public.membros%rowtype;
+  cod text := upper(regexp_replace(coalesce(new.raw_user_meta_data ->> 'convite', ''), '[^A-Za-z0-9]', '', 'g'));
+begin
+  select * into m from public.membros where email = lower(new.email) for update;
+  if not found or cod = '' or m.convite is null or m.convite <> cod
+     or (m.convite_expira is not null and m.convite_expira < now()) then
+    raise exception 'Convite inválido ou expirado.';
+  end if;
+  update public.membros set convite = null, convite_expira = null where email = m.email;  -- uso único
+  return new;
+end $$;
+
+drop trigger if exists exigir_convite on auth.users;
+create trigger exigir_convite before insert on auth.users
+for each row execute function public.validar_convite();
+
+-- quais e-mails já têm conta (só administradores conseguem listar)
+create or replace function public.membros_com_conta() returns setof text
+language sql stable security definer set search_path = public as $$
+  select lower(u.email)::text from auth.users u where public.is_admin() and u.email is not null
+$$;
+revoke all on function public.membros_com_conta() from public, anon;
+grant execute on function public.membros_com_conta() to authenticated;
+
 -- ---------- ADMINISTRADOR --------------------------------------------
 -- >>> TROQUE pelo SEU e-mail. Depois crie a conta no app com este mesmo e-mail. <<<
 insert into public.membros (email, nome, papel)
@@ -512,6 +560,16 @@ insert into public.membros (email, nome, papel)
 select lower('dev@exemplo.com'), 'Manutenção', 'dev'
 where lower('dev@exemplo.com') not like '%@exemplo.com'      -- só grava se você trocou o e-mail
 on conflict (email) do update set papel = 'dev';
+
+-- ---------- CONVITES INICIAIS ----------------------------------------
+-- Quem está cadastrado em "membros" mas ainda não tem conta recebe um código.
+-- Veja os códigos com:   select email, convite from public.membros where convite is not null;
+-- e abra o app com  ?convite=CODIGO  (ou use "Primeiro acesso" e digite o código).
+update public.membros m
+   set convite = upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 10)),
+       convite_expira = now() + interval '7 days'
+ where m.convite is null
+   and not exists (select 1 from auth.users u where lower(u.email) = m.email);
 
 -- ---------- DADOS DE EXEMPLO (OPCIONAL) ------------------------------
 -- Remova os "--" do bloco abaixo para criar uma estrutura de exemplo.

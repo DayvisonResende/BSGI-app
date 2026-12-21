@@ -22,8 +22,48 @@ const fmtCurto = s => { const [, m, d] = s.split('-'); return d + '/' + m; };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = i => document.getElementById(i);
 const ic = n => `<span class="material-symbols-outlined" aria-hidden="true">${n}</span>`;
+const inf = k => `<button type="button" class="info" data-ajuda="${k}" aria-label="O que é isto?" title="O que é isto?">${ic('info')}</button>`;
+const AJUDA = {
+  filtros: ['Como escolher o calendário', 'Escolha de quem é o calendário que você quer ver.\n\n• Cada calendário mostra as atividades dele e também as das unidades acima dele (ex.: o que a coordenação decidiu para todos).\n• "Incluir também as unidades abaixo" mostra ainda as atividades das unidades que estão dentro dele.\n• "Divisões" mostra só o que é de uma divisão (ex.: JS). Atividades sem divisão aparecem sempre.'],
+  calendario: ['Como ler o calendário', 'Toque em um dia para ver as atividades dele (e criar uma nova, se você tiver permissão).\n\n• Barra colorida no dia = período (ex.: recesso, semana da juventude) ou feriado.\n• Estrela = data comemorativa daquele dia.\n• Atividades de vários dias aparecem em todos os dias.\n• Use as setas (ou ← →) para trocar de mês.'],
+  legenda: ['Cores das atividades', 'Cada cor é um tipo de atividade. Toque em uma cor para esconder ou mostrar aquele tipo.\n\nO administrador cria e muda os tipos em Admin → Tipos e divisões.'],
+  orientacoes: ['Orientações do mês', 'Avisos que valem para o mês inteiro (ex.: "Realizar reunião para convidados").\n\nQuem tem permissão cadastra em Marcos → Orientações do mês.'],
+  f_unidade: ['Calendário da atividade', 'Escolha de qual calendário é a atividade.\n\nEla aparece nesse calendário e em todos os que estão abaixo dele (ex.: uma atividade da regional aparece também nos distritos dela).\n\nVocê só vê as unidades que a administração liberou para você.'],
+  f_tipo: ['Tipo', 'Define a cor da atividade no calendário (ex.: Celebração, Reunião).'],
+  f_divisoes: ['Divisões', 'Marque a quem se destina a atividade (ex.: DF, JS). Pode marcar mais de uma.\n\nSe não marcar nenhuma, vale para todos.'],
+  f_data: ['Data', 'Dia em que a atividade começa.'],
+  f_termina: ['Termina em', 'Preencha só se a atividade durar mais de um dia (ex.: retiro de sexta a domingo). Ela aparece em todos os dias do período.\n\nDeixe em branco se for de um dia só.'],
+  f_horario: ['Horário', '• Com horário: informe o início (e o fim, se quiser).\n• Dia inteiro: sem horário, vale o dia todo (ex.: "Dia dos Grupos Horizontais").\n• Horário a definir: a atividade já existe, mas o horário ainda não foi decidido.'],
+  f_modal: ['Modalidade', 'Se a atividade é presencial, online ou nos dois formatos. Aparece junto do local.'],
+  f_realiza: ['Quem realiza', 'Use quando a atividade é definida por um nível e cada unidade faz a sua (ex.: "Cada RM, por polo").'],
+  f_repetir: ['Repetir', 'Cria várias atividades de uma vez.\n\n• "Toda semana" e "a cada 2 semanas" seguem o intervalo de dias.\n• "Todo mês, no dia 17" segue o número do dia.\n• "Todo mês, na 3ª quarta-feira" segue o dia da semana.\n\nEscolha até quando repetir. Depois, ao editar uma delas, dá para aplicar a mudança nas próximas.'],
+  f_serie: ['Aplicar às próximas', 'Aplica horário, local, responsável etc. às próximas atividades desta mesma repetição. A data de cada uma não muda.'],
+  m_periodos: ['Períodos e feriados', 'Faixa colorida que cobre vários dias do calendário, como Recesso, Semana da Juventude ou Carnaval. Feriados aparecem em amarelo.\n\nOs que mudam de data a cada ano (Carnaval, Páscoa...) precisam ser cadastrados todo ano aqui.'],
+  m_anuais: ['Datas anuais', 'Datas que se repetem todo ano (aniversários, fundações, feriados fixos). Cadastre uma vez só: aparecem em todos os anos, com uma estrela no dia.'],
+  m_orient: ['Orientações do mês', 'Textos que aparecem numa caixa no topo do mês (ex.: "Movimento de visitas"). Podem valer de um mês até outro (ex.: de janeiro a março).'],
+  m_vale: ['Vale para', 'Escolha para quais calendários o item vale. Ele aparece também nos calendários abaixo.\n\n"Todos os calendários" só o administrador pode escolher.'],
+  a_funcoes: ['Funções das pessoas', '• DEV: conta de manutenção do sistema, invisível para os demais.\n• Administrador: faz tudo, cadastra pessoas e cuida da estrutura.\n• Manutenção: edita atividades e marcos só das unidades marcadas para a pessoa e de tudo que está dentro delas.\n\nMarcar uma unidade libera ela e tudo que está dentro dela.'],
+  a_convite: ['Como cadastrar uma pessoa', '1) Preencha nome, e-mail e função.\n2) Envie o convite (botões Copiar ou WhatsApp).\n3) A pessoa abre o link, escolhe a própria senha e entra com o mesmo e-mail.\n\nO convite vale 7 dias e só funciona uma vez. Se vencer, gere um novo código.'],
+  a_niveis: ['Níveis', 'São os nomes dos degraus da organização (ex.: Sede, Distrito, Bloco). Servem para identificar cada unidade; quem fica dentro de quem é definido em Calendários.'],
+  a_unidades: ['Calendários (unidades)', 'Cada unidade é um calendário. Em "dentro de", escolha em qual unidade ela fica.\n\nQuem está embaixo enxerga também as atividades das unidades acima.\n\nExcluir uma unidade apaga as atividades dela, e só é possível se não houver unidades dentro dela.'],
+  a_tipos: ['Tipos de atividade', 'Categoria da atividade com uma cor (ex.: Celebração, Reunião). Aparece na legenda do calendário.'],
+  a_divisoes: ['Divisões', 'Etiquetas de público (ex.: DF, DS, JS). Uma atividade pode ter várias; sem nenhuma, vale para todos. Quem vê o calendário pode filtrar por divisão.'],
+  login_convite: ['Código do convite', 'O código veio na mensagem de convite que o administrador enviou. Use o mesmo e-mail que ele cadastrou.\n\nVale 7 dias e só pode ser usado uma vez.']
+};
+function abrirAjuda(k) {
+  const [t, d] = AJUDA[k] || ['Ajuda', ''];
+  $('ajudaT').textContent = t; $('ajudaD').textContent = d;
+  if (!$('ajuda').open) $('ajuda').showModal();
+  $('ajudaOk').focus();
+}
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id' + Date.now() + Math.random().toString(16).slice(2));
 const hojeK = () => key(new Date());
+const gerarConvite = () => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return [...crypto.getRandomValues(new Uint8Array(8))].map(x => A[x % 32]).join(''); };
+const expiraEm = () => new Date(Date.now() + 7 * 864e5).toISOString();
+const fmtConvite = c => (c || '').length === 8 ? c.slice(0, 4) + '-' + c.slice(4) : (c || '');
+const conviteAtivo = m => !!m.convite && (!m.expira || new Date(m.expira) > new Date());
+const linkConvite = c => location.href.split('#')[0].split('?')[0] + '?convite=' + c;
+const msgConvite = m => `Olá, ${m.nome}! Você foi cadastrado(a) no ${cfg.NOME || 'Nittei'}.\nPara criar a sua conta, abra: ${linkConvite(m.convite)}\nUse este e-mail: ${m.email}\nCódigo do convite: ${fmtConvite(m.convite)} (vale 7 dias).`;
 const hh = h => (h || '').replace(':00', 'h').replace(':', 'h');
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
@@ -48,6 +88,8 @@ function msgErro(e) {
   if (/already registered|duplicate key/i.test(m)) return 'Este item já existe.';
   if (/Password should be/i.test(m)) return 'A senha precisa ter pelo menos 6 caracteres.';
   if (/Email not confirmed/i.test(m)) return 'Confirme seu e-mail pelo link que enviamos e tente de novo.';
+  if (/Signups not allowed|signup.*disabled/i.test(m)) return 'Cadastro desativado. Peça ao administrador para criar a sua conta.';
+  if (/Database error (saving|creating) new user|Convite inv/i.test(m)) return 'Não foi possível criar a conta. Confira o e-mail e o código do convite (vale 7 dias e só pode ser usado uma vez) ou peça um novo ao administrador.';
   if (/rate limit/i.test(m)) return 'Muitas tentativas. Aguarde um pouco e tente de novo.';
   if (/Failed to fetch|NetworkError/i.test(m)) return 'Sem conexão com a internet.';
   if (/foreign key|referenced/i.test(m)) return 'Não dá para apagar: ainda existem itens ligados a isto.';
@@ -181,8 +223,8 @@ function sbApi() {
     async session() { const { data } = await sb.auth.getSession(); return data.session ? { email: data.session.user.email.toLowerCase() } : null; },
     onAuth(cb) { sb.auth.onAuthStateChange((ev, s) => cb(ev, s ? { email: s.user.email.toLowerCase() } : null)); },
     async signIn(email, senha) { ok(await sb.auth.signInWithPassword({ email, password: senha })); },
-    async signUp(email, senha) {
-      const d = ok(await sb.auth.signUp({ email, password: senha, options: { emailRedirectTo: location.href.split('#')[0] } }));
+    async signUp(email, senha, convite) {
+      const d = ok(await sb.auth.signUp({ email, password: senha, options: { data: { convite }, emailRedirectTo: location.href.split('#')[0] } }));
       return !!d.session;
     },
     async reset(email) { ok(await sb.auth.resetPasswordForEmail(email, { redirectTo: location.href.split('#')[0] })); },
@@ -200,10 +242,12 @@ function sbApi() {
     async apagar(id) { ok(await sb.from('atividades').delete().eq('id', id)); },
     async apagarSerie(serie, desde) { ok(await sb.from('atividades').delete().eq('serie_id', serie).gte('data', desde)); },
     async membros() {
-      const [m, p] = await Promise.all([sb.from('membros').select('*').order('nome').then(ok), sb.from('permissoes').select('*').then(ok)]);
-      return m.map(x => ({ email: x.email, nome: x.nome, papel: x.papel, perms: p.filter(y => y.email === x.email).map(y => y.unidade_id) }));
+      const [m, p, c] = await Promise.all([sb.from('membros').select('*').order('nome').then(ok), sb.from('permissoes').select('*').then(ok), sb.rpc('membros_com_conta').then(ok)]);
+      const contas = new Set((c || []).map(x => typeof x === 'string' ? x : Object.values(x)[0]));
+      return m.map(x => ({ email: x.email, nome: x.nome, papel: x.papel, perms: p.filter(y => y.email === x.email).map(y => y.unidade_id), conta: contas.has(x.email), convite: x.convite || null, expira: x.convite_expira || null }));
     },
-    async addMembro(email, nome, papel) { ok(await sb.from('membros').insert({ email, nome, papel })); },
+    async addMembro(email, nome, papel, convite, expira) { ok(await sb.from('membros').insert({ email, nome, papel, convite, convite_expira: expira })); },
+    async novoConvite(email, convite, expira) { ok(await sb.from('membros').update({ convite, convite_expira: expira }).eq('email', email)); },
     async setPapel(email, papel) { ok(await sb.from('membros').update({ papel }).eq('email', email)); },
     async delMembro(email) { ok(await sb.from('membros').delete().eq('email', email)); },
     async setPerm(email, unidade, on) {
@@ -325,8 +369,9 @@ function demoApi() {
     async atualizarSerie(s, desde, p) { D.ev.filter(e => e.serie === s && e.data >= desde).forEach(e => Object.assign(e, cp(p))); save(); },
     async apagar(id) { D.ev = D.ev.filter(e => e.id !== id); save(); },
     async apagarSerie(s, desde) { D.ev = D.ev.filter(e => !(e.serie === s && e.data >= desde)); save(); },
-    async membros() { return cp(D.membros); },
-    async addMembro(email, nome, papel) { if (em(email)) throw new Error('duplicate key'); D.membros.push({ email, nome, papel, perms: [] }); save(); },
+    async membros() { return cp(D.membros).map(m => ({ ...m, conta: !m.convite, expira: m.expira || null })); },
+    async addMembro(email, nome, papel, convite, expira) { if (em(email)) throw new Error('duplicate key'); D.membros.push({ email, nome, papel, perms: [], convite, expira }); save(); },
+    async novoConvite(email, convite, expira) { Object.assign(em(email), { convite, expira }); save(); },
     async setPapel(email, papel) { em(email).papel = papel; save(); },
     async delMembro(email) { D.membros = D.membros.filter(m => m.email !== email); save(); },
     async setPerm(email, un, on) { const m = em(email); m.perms = m.perms.filter(p => p !== un); if (on) m.perms.push(un); save(); },
@@ -419,9 +464,9 @@ function conjuntoVisivel() { // null = tudo
 const divOk = e => !S.divisao || !e.divs.length || e.divs.includes(S.divisao);
 const visiveis = () => { const set = conjuntoVisivel(); return S.ev.filter(e => !S.off.includes(e.tipo || '_') && (!set || set.has(e.un)) && divOk(e)).sort(cmp); };
 function acesso(m) {
-  if (m.papel === 'dev') return 'Manutenção · acesso total';
+  if (m.papel === 'dev') return 'DEV · acesso total';
   if (m.papel === 'admin') return 'Administrador · acesso a tudo';
-  return m.perms.length ? 'Pode editar: ' + m.perms.map(p => (U(p)?.nome || '?') + (filhos(p).length ? ' (e tudo abaixo)' : '')).join(', ') : 'Sem acesso a nenhum calendário';
+  return 'Manutenção · ' + (m.perms.length ? 'pode editar: ' + m.perms.map(p => (U(p)?.nome || '?') + (filhos(p).length ? ' (e tudo abaixo)' : '')).join(', ') : 'sem acesso a nenhum calendário');
 }
 function opcoesUn(lista, todos) {
   const ok = id => !lista || lista.some(u => u.id === id);
@@ -486,6 +531,7 @@ function render() {
     ...(editaveis().length ? [['marcos', ic('flag') + '<span>Marcos</span>']] : []), ...(isAdm() ? [['perm', ic('settings') + '<span>Admin</span>']] : [])]
     .map(([k, n]) => `<button data-v="${k}" aria-pressed="${S.view === k}">${n}</button>`).join('');
   $('entrar').hidden = logado;
+  $('trocarSenha').hidden = DEMO || !logado;
   $('admBar').hidden = !logado;
   if (logado) $('admTxt').textContent = S.me ? `${S.me.nome} · ${acesso(S.me)}` : `${S.sessao.email} · ainda sem acesso de edição (peça ao administrador para liberar este e-mail)`;
 
@@ -511,7 +557,7 @@ function render() {
   $('novo').hidden = !S.me || !editaveis().length || !agenda;
   $('mes').textContent = MESES[S.mes] + ' de ' + S.ano;
   const tiposLeg = [...S.tipos, { id: '_', nome: 'Sem tipo', cor: '#6b7280' }].filter(t => t.id !== '_' || S.ev.some(e => !e.tipo));
-  $('legend').innerHTML = tiposLeg.map(t => `<button data-t="${t.id}" aria-pressed="${!S.off.includes(t.id)}"><span class="sw" style="background:${esc(t.cor)}"></span>${esc(t.nome)}</button>`).join('');
+  $('legend').innerHTML = tiposLeg.map(t => `<button data-t="${t.id}" aria-pressed="${!S.off.includes(t.id)}"><span class="sw" style="background:${esc(t.cor)}"></span>${esc(t.nome)}</button>`).join('') + inf('legenda');
 
   const st = $('status');
   st.hidden = !(S.carregando || S.erro);
@@ -708,7 +754,10 @@ async function admin() {
   if (S.admTab === 'pessoas') {
     if (!S.membrosOk) { B.innerHTML = '<p class="empty">Carregando…</p>'; try { S.membros = await api.membros(); S.membrosOk = true; } catch (e) { B.innerHTML = `<p class="erro">${esc(msgErro(e))}</p>`; return; } if (S.view !== 'perm' || S.admTab !== 'pessoas') return; }
     const arv = arvore();
-    B.innerHTML = `<p class="hint" style="display:block">Marcar uma unidade dá acesso a ela e a tudo que está abaixo dela. ${DEMO ? '' : 'A pessoa precisa criar a conta no app usando o <b>mesmo e-mail</b> cadastrado aqui.'}</p>
+    const statusConta = m => m.conta ? `<div class="conv ok">${ic('check_circle')} Conta ativa</div>`
+      : conviteAtivo(m) ? `<div class="conv"><b>${ic('hourglass_top')} Aguardando cadastro</b><div>Código: <code>${esc(fmtConvite(m.convite))}</code></div><div class="rowbtns2"><button class="btn" data-cp-conv="${esc(m.email)}">${ic('content_copy')} Copiar convite</button><button class="btn" data-wa-conv="${esc(m.email)}">${ic('share')} WhatsApp</button><button class="btn" data-novo-conv="${esc(m.email)}">Novo código</button></div></div>`
+      : `<div class="conv">${ic('schedule')} Sem conta · convite vencido <button class="btn" data-novo-conv="${esc(m.email)}">Gerar novo convite</button></div>`;
+    B.innerHTML = `<p class="hint" style="display:block">${inf('a_funcoes')} Marcar uma unidade dá acesso a ela e a tudo que está abaixo dela. ${DEMO ? '' : 'Depois de cadastrar, envie o <b>convite</b> à pessoa: ela cria a própria senha e entra com o mesmo e-mail.'}</p>
     <div class="cards">${S.membros.map(m => {
       const eleMesmo = m.email === S.sessao?.email;
       const ck = ({ u, prof }) => {
@@ -717,28 +766,29 @@ async function admin() {
       };
       return `<div class="card"><div class="top"><div><b>${esc(m.nome)}</b><div class="hint" style="margin:0">${esc(m.email)}</div></div>
         ${eleMesmo ? '<span class="tag">Você</span>' : `<button class="rm" data-rm="${esc(m.email)}">Remover</button>`}</div>
-        <div class="dist"><label class="ck dis">Função:&nbsp;<select data-papel="${esc(m.email)}" ${eleMesmo ? 'disabled' : ''}><option value="editor" ${m.papel === 'editor' ? 'selected' : ''}>Editor</option><option value="admin" ${m.papel === 'admin' ? 'selected' : ''}>Administrador</option>${m.papel === 'dev' ? '<option value="dev" selected>Manutenção</option>' : ''}</select></label></div>
+        <div class="dist"><label class="ck dis">Função:&nbsp;<select data-papel="${esc(m.email)}" ${eleMesmo ? 'disabled' : ''}><option value="editor" ${m.papel === 'editor' ? 'selected' : ''}>Manutenção</option><option value="admin" ${m.papel === 'admin' ? 'selected' : ''}>Administrador</option>${m.papel === 'dev' ? '<option value="dev" selected>DEV</option>' : ''}</select></label></div>
+        ${eleMesmo ? '' : statusConta(m)}
         ${m.papel !== 'editor' ? '<p class="hint" style="margin-top:10px;display:block">Edita todos os calendários.</p>' : `<div class="dist">${arv.map(ck).join('') || '<p class="empty">Crie unidades na aba Estrutura.</p>'}</div>`}
       </div>`;
     }).join('') || '<p class="empty">Nenhuma pessoa cadastrada.</p>'}</div>
-    <h3>Adicionar pessoa</h3>
-    <form class="row" id="fMembro"><input id="mNome" required placeholder="Nome" maxlength="80"><input id="mEmail" type="email" required placeholder="E-mail" maxlength="120"><button class="btn main">Adicionar</button></form>`;
+    <h3>Adicionar pessoa ${inf('a_convite')}</h3>
+    <form class="row" id="fMembro"><input id="mNome" required placeholder="Nome" maxlength="80"><input id="mEmail" type="email" required placeholder="E-mail" maxlength="120"><select id="mPapel" aria-label="Função"><option value="editor">Manutenção (edita o que for liberado)</option><option value="admin">Administrador (tudo, cria contas)</option></select><button class="btn main">Adicionar e gerar convite</button></form>`;
   } else if (S.admTab === 'estrutura') {
-    B.innerHTML = `<h3 style="margin-top:0">Níveis</h3>
+    B.innerHTML = `<h3 style="margin-top:0">Níveis ${inf('a_niveis')}</h3>
     <p class="hint" style="display:block">São só os nomes dos degraus da hierarquia (ex.: Sede, Distrito, Bloco). Cada unidade escolhe um nível.</p>
     <div class="list">${S.niveis.map(n => `<div class="row"><input data-nome-nv="${n.id}" value="${esc(n.nome)}" maxlength="60" aria-label="Nome do nível"><button class="btn" data-sv-nv="${n.id}">Salvar</button><button class="btn bad" data-del-nv="${n.id}">Excluir</button></div>`).join('') || '<p class="empty">Nenhum nível.</p>'}</div>
     <form class="row" id="fNivN" style="margin-top:10px"><input id="novoNivel" required maxlength="60" placeholder="Novo nível (ex.: Regional)"><button class="btn">Criar nível</button></form>
-    <h3>Calendários (unidades)</h3>
+    <h3>Calendários (unidades) ${inf('a_unidades')}</h3>
     <p class="hint" style="display:block">Quem está embaixo enxerga também as atividades das unidades acima. Mude a coluna "dentro de" para reorganizar.</p>
     <div class="list">${arvore().map(({ u, prof }) => `<div class="unitrow" style="--ind:${prof * 20}px"><input data-nome-un="${u.id}" value="${esc(u.nome)}" maxlength="80" aria-label="Nome"><select data-niv-un="${u.id}" aria-label="Nível">${nivOpts(u.nivel)}</select><select data-pai-un="${u.id}" aria-label="Dentro de">${paiOpts(u.pai, [u.id, ...descendentes(u.id)])}</select><span class="rowbtns"><button class="btn" data-sv-un="${u.id}">Salvar</button><button class="btn bad" data-del-un="${u.id}">Excluir</button></span></div>`).join('') || '<p class="empty">Nenhuma unidade ainda.</p>'}</div>
     <h3>Nova unidade</h3>
     <form class="row" id="fUnN"><input id="novaUn" required maxlength="80" placeholder="Nome (ex.: Distrito Olinda)"><select id="nUnNivel" aria-label="Nível">${nivOpts('')}</select><select id="nUnPai" aria-label="Dentro de">${paiOpts('', [])}</select><button class="btn main">Criar unidade</button></form>`;
   } else {
-    B.innerHTML = `<h3 style="margin-top:0">Tipos de atividade</h3>
+    B.innerHTML = `<h3 style="margin-top:0">Tipos de atividade ${inf('a_tipos')}</h3>
     <p class="hint" style="display:block">Cada tipo tem uma cor. As atividades aparecem no calendário com essa cor.</p>
     <div class="list">${S.tipos.map(t => `<div class="row"><input type="color" data-cor="${t.id}" value="${esc(t.cor)}" aria-label="Cor"><input data-nome-tp="${t.id}" value="${esc(t.nome)}" maxlength="40" aria-label="Nome"><button class="btn" data-sv-tp="${t.id}">Salvar</button><button class="btn bad" data-del-tp="${t.id}">Excluir</button></div>`).join('')}</div>
     <form class="row" id="fTipoN" style="margin-top:10px"><input type="color" id="tCor" value="#1f5fbf" aria-label="Cor"><input id="tNome" required maxlength="40" placeholder="Novo tipo"><button class="btn main">Criar tipo</button></form>
-    <h3>Divisões</h3>
+    <h3>Divisões ${inf('a_divisoes')}</h3>
     <p class="hint" style="display:block">Etiquetas de público (ex.: DF, JS). Uma atividade pode ter várias; sem nenhuma, vale para todos.</p>
     <div class="list">${S.divs.map(d => `<div class="row"><input type="color" data-cor-dv="${d.id}" value="${esc(d.cor)}" aria-label="Cor"><input data-sigla-dv="${d.id}" value="${esc(d.sigla)}" maxlength="12" style="flex:0 1 110px" aria-label="Sigla"><input data-nome-dv="${d.id}" value="${esc(d.nome)}" maxlength="60" placeholder="Nome completo (opcional)" aria-label="Nome"><button class="btn" data-sv-dv="${d.id}">Salvar</button><button class="btn bad" data-del-dv="${d.id}">Excluir</button></div>`).join('') || '<p class="empty">Nenhuma divisão ainda.</p>'}</div>
     <form class="row" id="fDivN" style="margin-top:10px"><input type="color" id="dCor" value="#6b7280" aria-label="Cor"><input id="dSigla" required maxlength="12" placeholder="Sigla (ex.: JS)" style="flex:0 1 130px"><input id="dNome" maxlength="60" placeholder="Nome completo (opcional)"><button class="btn main">Criar divisão</button></form>`;
@@ -888,7 +938,7 @@ function csv() {
 }
 
 /* ---------------- login ---------------- */
-function abrirLogin(modo = 'entrar') {
+function abrirLogin(modo = 'entrar', convite = '') {
   const B = $('loginBody');
   if (DEMO) {
     $('loginT').textContent = 'Entrar (demonstração)';
@@ -896,7 +946,9 @@ function abrirLogin(modo = 'entrar') {
     if (!$('login').open) $('login').showModal();
     return;
   }
-  const tabs = `<div class="tabs"><button type="button" data-lm="entrar" aria-selected="${modo === 'entrar'}">Entrar</button><button type="button" data-lm="criar" aria-selected="${modo === 'criar'}">Criar conta</button></div>`;
+  const cadastro = cfg.PERMITIR_CADASTRO !== false;
+  if (!cadastro && modo === 'criar') modo = 'entrar';
+  const tabs = cadastro ? `<div class="tabs"><button type="button" data-lm="entrar" aria-selected="${modo === 'entrar'}">Entrar</button><button type="button" data-lm="criar" aria-selected="${modo === 'criar'}">Primeiro acesso</button></div>` : '<p class="hint" style="margin:0;display:block">Use o e-mail e a senha que o administrador criou para você.</p>';
   if (modo === 'nova') {
     $('loginT').textContent = 'Nova senha';
     B.innerHTML = `<form id="fLogin" data-modo="nova"><label>Nova senha<input id="lSenha" type="password" required minlength="6" autocomplete="new-password"></label><p class="erro" id="lErro" hidden></p><div class="ok"><button class="btn main">Salvar senha</button></div></form>`;
@@ -904,13 +956,14 @@ function abrirLogin(modo = 'entrar') {
     $('loginT').textContent = 'Recuperar senha';
     B.innerHTML = `<form id="fLogin" data-modo="esqueci"><label>E-mail<input id="lEmail" type="email" required autocomplete="email"></label><p class="erro" id="lErro" hidden></p><p class="ok-msg" id="lOk" hidden></p><div class="ok"><button type="button" class="btn" data-lm="entrar">Voltar</button><button class="btn main">Enviar link</button></div></form>`;
   } else {
-    $('loginT').textContent = modo === 'criar' ? 'Criar conta' : 'Entrar';
+    $('loginT').textContent = modo === 'criar' ? 'Primeiro acesso' : 'Entrar';
     B.innerHTML = tabs + `<form id="fLogin" data-modo="${modo}">
-      ${modo === 'criar' ? '<p class="hint" style="margin:0;display:block">Use o mesmo e-mail que o administrador cadastrou para você.</p>' : ''}
+      ${modo === 'criar' ? '<p class="hint" style="margin:0;display:block">Use o e-mail que o administrador cadastrou e o código do convite que ele enviou. Você escolhe a sua senha.</p>' : ''}
       <label>E-mail<input id="lEmail" type="email" required autocomplete="email"></label>
+      ${modo === 'criar' ? `<label><span class="lt">Código do convite ${inf('login_convite')}</span><input id="lConvite" required autocomplete="off" maxlength="14" value="${esc(convite)}" style="text-transform:uppercase"></label>` : ''}
       <label>Senha<input id="lSenha" type="password" required minlength="6" autocomplete="${modo === 'criar' ? 'new-password' : 'current-password'}"></label>
       <p class="erro" id="lErro" hidden></p><p class="ok-msg" id="lOk" hidden></p>
-      <div class="ok">${modo === 'entrar' ? '<button type="button" class="linkbtn" data-lm="esqueci" style="margin-right:auto">Esqueci a senha</button>' : ''}<button class="btn main">${modo === 'criar' ? 'Criar conta' : 'Entrar'}</button></div></form>`;
+      <div class="ok">${modo === 'entrar' ? '<button type="button" class="linkbtn" data-lm="esqueci" style="margin-right:auto">Esqueci a senha</button>' : ''}<button class="btn main">${modo === 'criar' ? 'Criar minha conta' : 'Entrar'}</button></div></form>`;
   }
   if (!$('login').open) $('login').showModal();
 }
@@ -924,7 +977,7 @@ async function enviarLogin(e) {
     const email = $('lEmail')?.value.trim().toLowerCase(), senha = $('lSenha')?.value;
     if (modo === 'entrar') { await api.signIn(email, senha); $('login').close(); toast('Bem-vindo!'); }
     else if (modo === 'criar') {
-      const logou = await api.signUp(email, senha);
+      const logou = await api.signUp(email, senha, $('lConvite').value.trim());
       if (logou) { $('login').close(); toast('Conta criada.'); }
       else { okm.textContent = 'Conta criada! Confirme seu e-mail pelo link que enviamos e depois entre.'; okm.hidden = false; }
     } else if (modo === 'esqueci') { await api.reset(email); okm.textContent = 'Se este e-mail tiver conta, enviamos um link para criar nova senha.'; okm.hidden = false; }
@@ -960,6 +1013,9 @@ function bind() {
   $('fechar').onclick = () => $('dia').close();
   for (const d of ['dia', 'login', 'dlg']) $(d).addEventListener('click', e => { if (e.target === $(d)) $(d).close(); });
   $('loginX').onclick = () => $('login').close();
+  document.addEventListener('click', e => { const b = e.target.closest('.info'); if (!b) return; e.preventDefault(); e.stopPropagation(); abrirAjuda(b.dataset.ajuda); }, true);
+  $('ajudaOk').onclick = () => $('ajuda').close();
+  $('ajuda').addEventListener('click', e => { if (e.target === $('ajuda')) $('ajuda').close(); });
   $('novoDia').onclick = () => { $('dia').close(); abrirForm({ data: S.sel }); };
   $('novo').onclick = () => abrirForm();
   $('imprimir').onclick = () => window.print();
@@ -989,6 +1045,7 @@ function bind() {
   };
 
   $('entrar').onclick = () => abrirLogin('entrar');
+  $('trocarSenha').onclick = () => abrirLogin('nova');
   $('sair').onclick = async () => { await api.signOut(); if (DEMO) await aposAuth(); };
   $('login').addEventListener('click', async e => {
     const lm = e.target.closest('[data-lm]'); if (lm) return abrirLogin(lm.dataset.lm);
@@ -1018,6 +1075,12 @@ function bind() {
     const t = e.target.closest('[data-tab]'); if (t) { S.admTab = t.dataset.tab; S.membrosOk = false; S.forcaAdm = true; return admin(); }
     const rm = e.target.closest('[data-rm]');
     if (rm) { const m = S.membros.find(x => x.email === rm.dataset.rm); if ((await ask('Remover pessoa', `Remover ${m?.nome || ''}? Ela perde o acesso de edição.`, [{ t: 'Remover', cls: 'bad' }, { t: 'Cancelar' }])) === 0) acao(() => api.delMembro(rm.dataset.rm), 'Pessoa removida.', { membros: true, base: false }); return; }
+    const cp = e.target.closest('[data-cp-conv]');
+    if (cp) { const m = S.membros.find(x => x.email === cp.dataset.cpConv); if (m) { try { await navigator.clipboard.writeText(msgConvite(m)); toast('Convite copiado. Cole no WhatsApp ou e-mail.'); } catch { toast('Não foi possível copiar. Use o botão WhatsApp.', true); } } return; }
+    const wa = e.target.closest('[data-wa-conv]');
+    if (wa) { const m = S.membros.find(x => x.email === wa.dataset.waConv); if (m) window.open('https://wa.me/?text=' + encodeURIComponent(msgConvite(m)), '_blank', 'noopener'); return; }
+    const nc = e.target.closest('[data-novo-conv]');
+    if (nc) { acao(() => api.novoConvite(nc.dataset.novoConv, gerarConvite(), expiraEm()), 'Novo convite gerado.', { membros: true, base: false }); return; }
     const sn = e.target.closest('[data-sv-nv]');
     if (sn) { const v = val(`[data-nome-nv="${sn.dataset.svNv}"]`); if (v) acao(() => api.renNivel(sn.dataset.svNv, v), 'Nível salvo.'); return; }
     const dn = e.target.closest('[data-del-nv]');
@@ -1048,7 +1111,7 @@ function bind() {
   $('permView').addEventListener('submit', async e => {
     e.preventDefault();
     const f = e.target.id, v = id => $(id)?.value.trim();
-    if (f === 'fMembro') acao(() => api.addMembro(v('mEmail').toLowerCase(), v('mNome'), 'editor'), 'Pessoa adicionada.', { membros: true, base: false });
+    if (f === 'fMembro') acao(() => api.addMembro(v('mEmail').toLowerCase(), v('mNome'), $('mPapel').value, gerarConvite(), expiraEm()), 'Pessoa adicionada. Envie o convite a ela.', { membros: true, base: false });
     else if (f === 'fNivN') acao(() => api.addNivel(v('novoNivel'), S.niveis.length), 'Nível criado.');
     else if (f === 'fUnN') acao(() => api.addUn(v('novaUn'), $('nUnNivel').value, $('nUnPai').value), 'Unidade criada.');
     else if (f === 'fTipoN') acao(() => api.addTipo(v('tNome'), $('tCor').value), 'Tipo criado.');
@@ -1080,6 +1143,11 @@ async function iniciar() {
     api.assinar(() => carregar({ base: true }));
   }
   await carregarEu();
+  const cv = new URLSearchParams(location.search).get('convite');
+  if (cv && !DEMO) {
+    history.replaceState(null, '', location.pathname);
+    if (!S.sessao) abrirLogin('criar', cv);
+  }
   await carregar({ base: true });
 }
 iniciar();
