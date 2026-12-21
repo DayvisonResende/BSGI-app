@@ -5,6 +5,6 @@
 window.APP_CONFIG = {
   SUPABASE_URL: 'https://vgonhbalgtpswwlduzhq.supabase.co',
   SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZnb25oYmFsZ3Rwc3d3bGR1emhxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4MDQ0NDAsImV4cCI6MjExMzM4MDQ0MH0.c0jsGV2akfAZf1rwRMtm9BON_qczDKq-8taImeW54EA',
-  NOME: 'Calendário de atividades',
+  NOME: 'Nittei',
   SUBTITULO: 'Comunidade'
 };

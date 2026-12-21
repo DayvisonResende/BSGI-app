@@ -1,5 +1,5 @@
 -- =====================================================================
---  Calendário de atividades — SETUP COMPLETO do Supabase (PostgreSQL)
+--  Nittei (calendário de atividades) — SETUP COMPLETO do Supabase (PostgreSQL)
 --
 --  Este arquivo é a ÚNICA fonte de verdade do backend. Pode ser rodado
 --  mais de uma vez sem quebrar nada (é idempotente). Para replicar o
@@ -21,11 +21,25 @@
 --  6. (Opcional) Authentication → Providers → Email: desligue
 --     "Confirm email" se quiser que as pessoas entrem logo após criar
 --     a conta, sem precisar clicar no link do e-mail.
+--  2b. Troque também o e-mail da conta DEV (seção "CONTA DEV").
+--      IMPORTANTE: crie as contas dev/administrador no app LOGO após rodar
+--      o SQL e mantenha "Confirm email" LIGADO: quem registrar primeiro um
+--      e-mail cadastrado aqui passa a ter aquele papel.
 --  7. Abra o app, clique em "Entrar → Criar conta" usando o e-mail do
 --     administrador. Pronto: aparece a aba "Administração".
 --  8. Na Administração: crie distritos e células, cadastre as pessoas
 --     (nome + e-mail) e marque quais calendários cada uma pode editar.
 --     Cada pessoa cria a própria conta no app com o MESMO e-mail.
+--
+--  ESTRUTURA DO ARQUIVO
+--    • Versão 1  (início): tabelas, segurança e dados básicos.
+--    • Versão 2  (MIGRAÇÃO v2): hierarquia flexível, atividades de dia
+--      inteiro / vários dias, divisões, períodos e feriados, datas
+--      anuais e orientações do mês. Roda por cima da versão 1, tanto
+--      em projeto novo quanto em um que já tinha dados.
+--    • Versão 3  (MIGRAÇÃO v3): conta DEV de manutenção (invisível).
+--    Novas mudanças no banco devem entrar como "MIGRAÇÃO v4" etc.,
+--    no fim do arquivo (antes de ADMINISTRADOR).
 --
 --  SEGURANÇA: a chave "anon" pode ficar no front-end porque todas as
 --  tabelas usam Row Level Security. Visitantes só LEEM; escrever exige
@@ -201,33 +215,326 @@ where not exists (select 1 from public.tipos);
 
 insert into public.unidades (nome, tipo, ordem)
 select 'Sede', 'geral', 0
-where not exists (select 1 from public.unidades where tipo = 'geral');
+where not exists (select 1 from public.unidades);
+
+-- =====================================================================
+--  MIGRAÇÃO v2
+-- =====================================================================
+
+-- ---------- Níveis da hierarquia (nomes livres) ----------------------
+create table if not exists public.niveis (
+  id         uuid primary key default gen_random_uuid(),
+  nome       text not null check (length(trim(nome)) > 0),
+  ordem      int  not null default 0,
+  created_at timestamptz not null default now()
+);
+-- Padrão inicial (renomeie/crie outros na tela de Administração)
+insert into public.niveis (nome, ordem)
+select * from (values ('Sede', 0), ('Distrito', 1), ('Célula', 2)) v(nome, ordem)
+where not exists (select 1 from public.niveis);
+
+-- ---------- Unidades: qualquer profundidade --------------------------
+alter table public.unidades add column if not exists nivel_id uuid references public.niveis(id) on delete set null;
+
+-- remove as regras antigas (tipo fixo: geral/distrito/celula)
+do $$
+declare c record;
+begin
+  for c in select conname from pg_constraint
+            where conrelid = 'public.unidades'::regclass and contype = 'c'
+  loop
+    execute format('alter table public.unidades drop constraint %I', c.conname);
+  end loop;
+end $$;
+
+do $$
+begin
+  if exists (select 1 from information_schema.columns
+              where table_schema = 'public' and table_name = 'unidades' and column_name = 'tipo') then
+    alter table public.unidades alter column tipo drop not null;   -- coluna antiga, só histórico
+    update public.unidades u
+       set nivel_id = (select n.id from public.niveis n
+                        where n.nome = case u.tipo when 'geral' then 'Sede' when 'distrito' then 'Distrito' else 'Célula' end
+                        order by n.ordem limit 1)
+     where u.nivel_id is null and u.tipo is not null;
+  end if;
+end $$;
+
+alter table public.unidades add constraint unidades_nome_ck check (length(trim(nome)) > 0);
+alter table public.unidades add constraint unidades_pai_ck  check (pai_id is distinct from id);
+
+-- impede ciclos (A dentro de B dentro de A)
+create or replace function public.unidades_sem_ciclo() returns trigger
+language plpgsql as $$
+begin
+  if new.pai_id is not null then
+    if exists (
+      with recursive anc(id, pai_id) as (
+        select id, pai_id from public.unidades where id = new.pai_id
+        union
+        select u.id, u.pai_id from public.unidades u join anc a on u.id = a.pai_id
+      ) select 1 from anc where id = new.id
+    ) then
+      raise exception 'Uma unidade não pode ficar dentro dela mesma (ciclo).';
+    end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists unidades_ciclo on public.unidades;
+create trigger unidades_ciclo before insert or update of pai_id on public.unidades
+for each row execute function public.unidades_sem_ciclo();
+
+-- unidade + todas as de cima
+create or replace function public.ancestrais(un uuid) returns setof uuid
+language sql stable as $$
+  with recursive anc(id, pai_id) as (
+    select id, pai_id from public.unidades where id = un
+    union
+    select u.id, u.pai_id from public.unidades u join anc a on u.id = a.pai_id
+  ) select id from anc
+$$;
+
+-- quem tem permissão em qualquer unidade da cadeia para cima pode editar
+create or replace function public.pode_editar(un uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select is_admin() or exists (
+    select 1
+      from public.ancestrais(un) a
+      join public.permissoes p on p.unidade_id = a
+     where p.email = meu_email()
+  )
+$$;
+
+-- ---------- Divisões (DF, DS, JS...) -- cadastráveis ------------------
+create table if not exists public.divisoes (
+  id         uuid primary key default gen_random_uuid(),
+  sigla      text not null check (length(trim(sigla)) > 0),
+  nome       text,
+  cor        text not null default '#6b7280' check (cor ~ '^#[0-9a-fA-F]{6}$'),
+  ordem      int  not null default 0,
+  created_at timestamptz not null default now()
+);
+
+-- ---------- Atividades: dia inteiro, vários dias e mais campos -------
+alter table public.atividades alter column hora_inicio drop not null;
+alter table public.atividades add column if not exists data_fim   date;
+alter table public.atividades add column if not exists hora_status text not null default 'definido';
+alter table public.atividades add column if not exists modalidade  text;
+alter table public.atividades add column if not exists realizacao  text;   -- ex.: "Cada RM realiza na sua"
+alter table public.atividades add column if not exists divisoes    uuid[] not null default '{}';
+
+alter table public.atividades drop constraint if exists atividades_hora_status_ck;
+alter table public.atividades drop constraint if exists atividades_hora_ck;
+alter table public.atividades drop constraint if exists atividades_data_fim_ck;
+alter table public.atividades drop constraint if exists atividades_modalidade_ck;
+alter table public.atividades add constraint atividades_hora_status_ck check (hora_status in ('definido','dia_inteiro','a_definir'));
+alter table public.atividades add constraint atividades_hora_ck        check (hora_status <> 'definido' or hora_inicio is not null);
+alter table public.atividades add constraint atividades_data_fim_ck    check (data_fim is null or data_fim >= data);
+alter table public.atividades add constraint atividades_modalidade_ck  check (modalidade is null or modalidade in ('presencial','online','hibrido'));
+create index if not exists atividades_data_fim_idx on public.atividades (data_fim) where data_fim is not null;
+
+-- ---------- Períodos e feriados (faixas coloridas no calendário) -----
+-- unidade_id nulo = vale para todos os calendários (só administrador grava)
+create table if not exists public.periodos (
+  id         uuid primary key default gen_random_uuid(),
+  unidade_id uuid references public.unidades(id) on delete cascade,
+  titulo     text not null check (length(trim(titulo)) > 0),
+  categoria  text not null default 'periodo' check (categoria in ('periodo','feriado')),
+  data_ini   date not null,
+  data_fim   date not null,
+  cor        text not null default '#f2b300' check (cor ~ '^#[0-9a-fA-F]{6}$'),
+  criado_por uuid default auth.uid(),
+  created_at timestamptz not null default now(),
+  check (data_fim >= data_ini)
+);
+create index if not exists periodos_data_idx on public.periodos (data_ini, data_fim);
+
+-- ---------- Datas anuais (repetem todo ano) --------------------------
+create table if not exists public.comemorativas (
+  id         uuid primary key default gen_random_uuid(),
+  unidade_id uuid references public.unidades(id) on delete cascade,
+  mes        int  not null check (mes between 1 and 12),
+  dia        int  not null check (dia between 1 and 31),
+  titulo     text not null check (length(trim(titulo)) > 0),
+  categoria  text not null default 'comemorativa' check (categoria in ('comemorativa','feriado')),
+  criado_por uuid default auth.uid(),
+  created_at timestamptz not null default now()
+);
+
+-- ---------- Orientações do mês (texto, valem de um mês a outro) ------
+create table if not exists public.orientacoes (
+  id         uuid primary key default gen_random_uuid(),
+  unidade_id uuid references public.unidades(id) on delete cascade,
+  texto      text not null check (length(trim(texto)) > 0),
+  ano        int  not null,
+  mes_ini    int  not null check (mes_ini between 1 and 12),
+  mes_fim    int  not null check (mes_fim between 1 and 12),
+  ordem      int  not null default 0,
+  criado_por uuid default auth.uid(),
+  created_at timestamptz not null default now(),
+  check (mes_fim >= mes_ini)
+);
+create index if not exists orientacoes_ano_idx on public.orientacoes (ano);
+
+-- ---------- Segurança das tabelas novas ------------------------------
+alter table public.niveis        enable row level security;
+alter table public.divisoes      enable row level security;
+alter table public.periodos      enable row level security;
+alter table public.comemorativas enable row level security;
+alter table public.orientacoes   enable row level security;
+
+drop policy if exists niveis_ler          on public.niveis;
+drop policy if exists niveis_admin        on public.niveis;
+drop policy if exists divisoes_ler        on public.divisoes;
+drop policy if exists divisoes_admin      on public.divisoes;
+drop policy if exists periodos_ler        on public.periodos;
+drop policy if exists periodos_editar     on public.periodos;
+drop policy if exists comemorativas_ler   on public.comemorativas;
+drop policy if exists comemorativas_editar on public.comemorativas;
+drop policy if exists orientacoes_ler     on public.orientacoes;
+drop policy if exists orientacoes_editar  on public.orientacoes;
+
+create policy niveis_ler     on public.niveis     for select using (true);
+create policy divisoes_ler   on public.divisoes   for select using (true);
+create policy periodos_ler        on public.periodos      for select using (true);
+create policy comemorativas_ler   on public.comemorativas for select using (true);
+create policy orientacoes_ler     on public.orientacoes   for select using (true);
+
+create policy niveis_admin   on public.niveis   for all to authenticated using (public.is_admin()) with check (public.is_admin());
+create policy divisoes_admin on public.divisoes for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+-- unidade_id nulo => pode_editar(null) é falso => só administrador
+create policy periodos_editar on public.periodos for all to authenticated
+  using (public.pode_editar(unidade_id)) with check (public.pode_editar(unidade_id));
+create policy comemorativas_editar on public.comemorativas for all to authenticated
+  using (public.pode_editar(unidade_id)) with check (public.pode_editar(unidade_id));
+create policy orientacoes_editar on public.orientacoes for all to authenticated
+  using (public.pode_editar(unidade_id)) with check (public.pode_editar(unidade_id));
+
+grant select on public.niveis, public.divisoes, public.periodos, public.comemorativas, public.orientacoes to anon, authenticated;
+grant insert, update, delete on public.niveis, public.divisoes, public.periodos, public.comemorativas, public.orientacoes to authenticated;
+
+-- tempo real
+do $$ begin
+  begin alter publication supabase_realtime add table public.niveis;        exception when others then null; end;
+  begin alter publication supabase_realtime add table public.divisoes;      exception when others then null; end;
+  begin alter publication supabase_realtime add table public.periodos;      exception when others then null; end;
+  begin alter publication supabase_realtime add table public.comemorativas; exception when others then null; end;
+  begin alter publication supabase_realtime add table public.orientacoes;   exception when others then null; end;
+end $$;
+
+-- ---------- Feriados (conferidos no Calendário 2027) -----------------
+-- Datas FIXAS (repetem todo ano)
+insert into public.comemorativas (mes, dia, titulo, categoria)
+select v.mes, v.dia, v.titulo, 'feriado'
+from (values
+  (1, 1,  'Confraternização Universal'),
+  (4, 21, 'Dia do Tiradentes / Dia da Família'),
+  (5, 1,  'Dia do Trabalho / Dia da Família'),
+  (7, 9,  'Dia da Revolução Constitucionalista de 1932 / Dia da Família'),
+  (9, 7,  'Dia da Independência do Brasil / Dia da Família'),
+  (10, 12,'Dia da Nossa Sra. Aparecida / Dia da Família'),
+  (11, 2, 'Dia de Finados / Dia da Família'),
+  (11, 15,'Dia da Proclamação da República / Dia da Família'),
+  (11, 20,'Dia da Consciência Negra / Dia da Família'),
+  (12, 25,'Natal')
+) v(mes, dia, titulo)
+where not exists (select 1 from public.comemorativas c where c.mes = v.mes and c.dia = v.dia and c.categoria = 'feriado' and c.unidade_id is null);
+
+-- Datas MÓVEIS de 2027 (mudam todo ano: cadastre as do ano seguinte pelo app)
+insert into public.periodos (unidade_id, titulo, categoria, data_ini, data_fim, cor)
+select null, v.titulo, 'feriado', v.ini::date, v.fim::date, '#ffe600'
+from (values
+  ('Carnaval / Dia da Família',            '2027-02-06', '2027-02-10'),
+  ('Feriado Sexta-feira Santa / Dia da Família', '2027-03-26', '2027-03-26'),
+  ('Feriado Páscoa / Dia da Família',      '2027-03-28', '2027-03-28'),
+  ('Dia das Mães / Dia da Família',        '2027-05-09', '2027-05-09'),
+  ('Feriado Corpus Christi / Dia da Família','2027-05-27', '2027-05-27'),
+  ('Dia dos Pais / Dia da Família',        '2027-08-08', '2027-08-08')
+) v(titulo, ini, fim)
+where not exists (select 1 from public.periodos p where p.titulo = v.titulo and p.data_ini = v.ini::date and p.unidade_id is null);
+
+-- =====================================================================
+--  MIGRAÇÃO v3 — conta DEV (manutenção)
+--  Papel 'dev': poder total (igual a administrador), mas INVISÍVEL:
+--    • não aparece na lista de pessoas para ninguém (nem para admins);
+--    • administradores não conseguem editar, remover nem criar uma conta dev.
+--  Só uma conta dev existente enxerga e gerencia contas dev.
+-- =====================================================================
+
+-- aceita o papel 'dev' (remove a regra antiga do campo papel)
+do $$
+declare c record;
+begin
+  for c in select conname from pg_constraint
+            where conrelid = 'public.membros'::regclass and contype = 'c'
+              and pg_get_constraintdef(oid) ilike '%papel%'
+  loop
+    execute format('alter table public.membros drop constraint %I', c.conname);
+  end loop;
+end $$;
+alter table public.membros add constraint membros_papel_ck check (papel in ('admin','editor','dev'));
+
+create or replace function public.is_dev() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from membros where email = meu_email() and papel = 'dev')
+$$;
+
+-- dev também é administrador: todas as regras que usam is_admin() valem para ele
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from membros where email = meu_email() and papel in ('admin','dev'))
+$$;
+
+-- a conta dev some da lista para os demais
+drop policy if exists membros_ler   on public.membros;
+drop policy if exists membros_admin on public.membros;
+create policy membros_ler on public.membros for select to authenticated
+  using (email = public.meu_email() or public.is_dev() or (public.is_admin() and papel <> 'dev'));
+create policy membros_admin on public.membros for all to authenticated
+  using      (public.is_dev() or (public.is_admin() and papel <> 'dev'))
+  with check (public.is_dev() or (public.is_admin() and papel <> 'dev'));
+
+-- limpeza: remove o administrador de exemplo caso tenha ficado de execuções anteriores
+delete from public.membros where email = 'seu-email@exemplo.com';
 
 -- ---------- ADMINISTRADOR --------------------------------------------
 -- >>> TROQUE pelo SEU e-mail. Depois crie a conta no app com este mesmo e-mail. <<<
 insert into public.membros (email, nome, papel)
-values (lower('seu-email@exemplo.com'), 'Administrador', 'admin')
+select lower('seu-email@exemplo.com'), 'Administrador', 'admin'
+where lower('seu-email@exemplo.com') not like '%@exemplo.com'   -- só grava se você trocou o e-mail
 on conflict (email) do update set papel = 'admin';
 
+-- ---------- CONTA DEV (manutenção, invisível) -------------------------
+-- >>> TROQUE pelo e-mail da SUA conta de manutenção. Se for a mesma conta de cima, ela
+-- >>> vira dev (e deixa de aparecer na lista). Crie a conta no app com este e-mail. <<<
+insert into public.membros (email, nome, papel)
+select lower('dev@exemplo.com'), 'Manutenção', 'dev'
+where lower('dev@exemplo.com') not like '%@exemplo.com'      -- só grava se você trocou o e-mail
+on conflict (email) do update set papel = 'dev';
+
 -- ---------- DADOS DE EXEMPLO (OPCIONAL) ------------------------------
--- Remova os "--" do bloco abaixo se quiser começar com distritos e
--- células de exemplo. Você também pode criar tudo pela tela de
--- Administração do app.
+-- Remova os "--" do bloco abaixo para criar uma estrutura de exemplo.
+-- Você também pode criar tudo pela tela de Administração do app.
 --
 -- do $$
--- declare d1 uuid; d2 uuid;
+-- declare sede uuid; dist uuid; cel uuid; d1 uuid; d2 uuid;
 -- begin
---   insert into public.unidades (nome, tipo) values ('Distrito Norte','distrito') returning id into d1;
---   insert into public.unidades (nome, tipo) values ('Distrito Sul','distrito')   returning id into d2;
---   insert into public.unidades (nome, tipo, pai_id) values
---     ('Célula Esperança','celula',d1), ('Célula Vida Nova','celula',d1),
---     ('Célula Fé','celula',d2),        ('Célula Graça','celula',d2);
+--   select id into sede from public.unidades where pai_id is null order by created_at limit 1;
+--   select id into dist from public.niveis where nome = 'Distrito' limit 1;
+--   select id into cel  from public.niveis where nome = 'Célula'   limit 1;
+--   insert into public.unidades (nome, nivel_id, pai_id) values ('Distrito Norte', dist, sede) returning id into d1;
+--   insert into public.unidades (nome, nivel_id, pai_id) values ('Distrito Sul',   dist, sede) returning id into d2;
+--   insert into public.unidades (nome, nivel_id, pai_id) values
+--     ('Célula Esperança', cel, d1), ('Célula Vida Nova', cel, d1),
+--     ('Célula Fé', cel, d2),        ('Célula Graça', cel, d2);
 -- end $$;
 
 -- ---------- VERIFICAÇÃO ----------------------------------------------
--- Deve listar as 5 tabelas, todas com rls_ativo = true.
+-- Deve listar 10 tabelas, todas com rls_ativo = true.
 select c.relname as tabela, c.relrowsecurity as rls_ativo
 from pg_class c join pg_namespace n on n.oid = c.relnamespace
 where n.nspname = 'public'
-  and c.relname in ('unidades','tipos','atividades','membros','permissoes')
+  and c.relname in ('unidades','tipos','atividades','membros','permissoes',
+                    'niveis','divisoes','periodos','comemorativas','orientacoes')
 order by 1;

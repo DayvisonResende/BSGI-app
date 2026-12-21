@@ -221,3 +221,82 @@ button:has(.material-symbols-outlined),.tag:has(.material-symbols-outlined){disp
   #toasts{bottom:150px}
   .detail .ok .btn{flex:1}
 }
+
+/* ===== v4: marcos, divisões, hierarquia ===== */
+.unit select#divisao{font-size:18px;min-height:52px}
+.ck.mini{min-height:36px;font-size:15px;color:var(--soft);flex-basis:100%}
+.ck.mini input{width:20px;height:20px}
+.numrow{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.star{color:#7c4dff;line-height:1}
+.star .material-symbols-outlined{font-size:16px;font-variation-settings:'FILL' 1,'wght' 500,'GRAD' 0,'opsz' 20}
+.day.marc{background:color-mix(in srgb,var(--pc) 22%,var(--bg))}
+.day.marc.out{background:color-mix(in srgb,var(--pc) 10%,var(--panel))}
+.day.today.marc{background:color-mix(in srgb,var(--pc) 22%,var(--today))}
+.faixa{display:block;font-size:12px;font-weight:700;line-height:1.25;padding:2px 5px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:18px}
+.mk{display:inline-block;font-size:13px;font-weight:700;padding:1px 8px;border-radius:6px;margin-left:6px;vertical-align:middle}
+.dvtag{display:inline-block;font-size:12px;font-weight:700;padding:0 6px;border-radius:5px;vertical-align:middle}
+.ev .tp.dv{margin-left:4px}
+.ev time.all{font-size:17px;line-height:1.15;min-width:3.4em;text-align:center}
+.banner{display:flex;gap:10px;align-items:center;background:var(--bg);border-left:10px solid;border-radius:12px;padding:10px 12px;margin-bottom:10px}
+.banner small{display:block;color:var(--soft);font-size:14px}
+.banner .material-symbols-outlined{color:var(--soft)}
+.orient{background:var(--panel);border-radius:12px;padding:6px 14px;margin:0 0 14px}
+.orient summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.orient ul{margin:0 0 8px;padding-left:20px}
+.orient li{margin:4px 0}
+.orient small{color:var(--soft)}
+.chips{border:2px solid var(--line);border-radius:10px;padding:8px 12px;margin:0}
+.chips legend{font-weight:700;padding:0 6px}
+.chips legend small{font-weight:400;color:var(--soft)}
+#fDivs{display:flex;flex-wrap:wrap;gap:8px}
+dialog label.chk{display:inline-flex;font-weight:700;cursor:pointer}
+.chk input{position:absolute;opacity:0;width:1px;min-height:0}
+.chk span{display:inline-block;padding:6px 14px;border-radius:999px;border:2px solid var(--line);min-height:40px;line-height:26px}
+.chk input:checked+span{background:var(--head);color:#fff;border-color:var(--head)}
+.chk input:focus-visible+span{outline:3px solid var(--gold);outline-offset:2px}
+.yearbar{display:flex;align-items:center;gap:10px;padding:16px 0 4px}
+.yearbar h2{margin:0;font-size:30px;min-width:3.5em;text-align:center}
+.yearbar button{width:48px;border:2px solid var(--line);background:var(--bg)}
+#marcosView h3{font-size:22px;margin:26px 0 10px}
+#marcosView{padding-bottom:40px}
+.mform{background:var(--panel);border-radius:14px;padding:14px;margin-top:10px;display:grid;gap:10px}
+.mform textarea{width:100%;font-size:18px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);flex:1 1 100%}
+.fld{display:grid;gap:2px;font-weight:700;font-size:15px;flex:1 1 150px}
+.fld.grow{flex:2 1 260px}
+.fld input,.fld select{font-size:18px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);min-height:50px;font-weight:400;width:100%}
+.fld input[type=color]{padding:2px}
+.mrow{display:flex;align-items:center;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)}
+.mrow:last-child{border-bottom:0}
+.mtxt{flex:1 1 auto}
+.mtxt small{display:block;color:var(--soft);font-size:14px}
+.rowbtns{display:flex;gap:6px;flex:none}
+.rowbtns .btn{min-height:42px;padding:0 12px}
+.unitrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-left:var(--ind,0)}
+.unitrow input,.unitrow select{font-size:17px;padding:8px 10px;border:2px solid var(--line);border-radius:10px;background:var(--bg);min-height:46px;flex:1 1 170px}
+.card .ck small{color:var(--soft);font-size:13px}
+
+@media(max-width:700px){
+  .unit{flex-wrap:wrap}
+  .unit select{flex:1 1 45%}
+  .unit select#divisao{flex:1 1 40%}
+  .rowbtns .btn{padding:0 10px}
+  .faixa{font-size:0;min-height:6px;padding:0;height:6px}
+  .star{display:none}
+  .mrow{flex-wrap:wrap}
+}
+@media print{
+  .orient,.views,#marcosView{display:none!important}
+  .faixa{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .day.marc{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+
+@media(max-width:700px){
+  .unit select#unidade{flex:1 1 100%}
+  .unit select#divisao{flex:1 1 55%}
+  .adm{font-size:14px}
+  .adm .wrap{flex-wrap:nowrap;gap:8px}
+  .adm button{min-height:36px;flex:none}
+  .mrow{flex-wrap:nowrap;align-items:flex-start}
+  .mrow .sw{margin-top:6px}
+  .mrow .rowbtns{flex-direction:column}
+}

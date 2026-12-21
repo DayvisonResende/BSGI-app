@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Calendário de atividades</title>
-<meta name="description" content="Agenda de atividades da comunidade, por distrito e célula.">
+<title>Nittei</title>
+<meta name="description" content="Nittei — agenda de atividades da comunidade, por unidade.">
 <meta name="theme-color" content="#173a5e">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%23173a5e'/%3E%3Crect x='18' y='26' width='64' height='56' rx='8' fill='%23fff'/%3E%3Crect x='18' y='26' width='64' height='16' rx='8' fill='%23f2b300'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400..700,0..1,0&display=block">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 
@@ -19,7 +19,7 @@
 <header>
   <div class="wrap">
     <div>
-      <h1 id="titulo">Calendário de atividades</h1>
+      <h1 id="titulo">Nittei</h1>
       <p id="sub"></p>
     </div>
     <div class="hr">
@@ -41,7 +41,9 @@
   <div class="unit">
     <label for="unidade">Calendário de:</label>
     <select id="unidade"></select>
+    <select id="divisao" aria-label="Filtrar por divisão"></select>
     <span class="tag" id="podeTag"></span>
+    <label class="ck mini" id="abaixoL"><input type="checkbox" id="abaixo"><span>Incluir também as unidades abaixo</span></label>
   </div>
   <div class="bar">
     <div class="nav" id="nav">
@@ -58,6 +60,7 @@
   <p class="hint">Toque em uma cor para mostrar ou esconder aquele tipo de atividade.</p>
   <div class="legend" id="legend"></div>
   <div id="status" class="status" role="status" hidden></div>
+  <details class="orient" id="orient" hidden><summary id="orientT"></summary><ul id="orientL"></ul></details>
 
   <section id="calView">
     <div class="grid" id="grid"></div>
@@ -71,7 +74,7 @@
     </div>
     <div class="scroll">
       <table class="stack" id="tabela">
-        <thead><tr><th>Data</th><th>Dia</th><th>Horário</th><th>Atividade</th><th>Tipo</th><th>Célula / distrito</th><th>Local</th><th>Responsável</th></tr></thead>
+        <thead><tr><th>Data</th><th>Dia</th><th>Horário</th><th>Atividade</th><th>Tipo</th><th>Calendário</th><th>Local</th><th>Responsável</th></tr></thead>
         <tbody id="linhas"></tbody>
       </table>
     </div>
@@ -82,6 +85,45 @@
     <div id="prox"></div>
   </section>
 </div>
+
+<!-- Marcos: períodos, feriados, datas anuais e orientações -->
+<section id="marcosView" hidden>
+  <div class="yearbar">
+    <button id="aPrev" aria-label="Ano anterior"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+    <h2 id="mAno"></h2>
+    <button id="aNext" aria-label="Próximo ano"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+  </div>
+  <p class="hint" style="display:block">Períodos aparecem como faixa colorida no calendário. Datas anuais repetem todo ano. Orientações aparecem no topo do mês.</p>
+
+  <h3>Períodos e feriados</h3>
+  <div class="list" id="mPer"></div>
+  <form class="mform" id="fPer">
+    <input type="hidden" id="pId">
+    <div class="row"><input id="pTitulo" required maxlength="120" placeholder="Nome (ex.: Semana da Juventude Soka)"><select id="pCat" aria-label="Categoria"><option value="periodo">Período</option><option value="feriado">Feriado / Dia da Família</option></select></div>
+    <div class="row"><label class="fld">De<input id="pIni" type="date" required></label><label class="fld">Até<input id="pFim" type="date" required></label><label class="fld">Cor<input id="pCor" type="color" value="#f2b300"></label></div>
+    <div class="row"><label class="fld grow">Vale para<select id="pUn"></select></label></div>
+    <div class="row"><button class="btn main" id="pOk">Adicionar período</button><button type="button" class="btn" id="pCancel" hidden>Cancelar edição</button></div>
+  </form>
+
+  <h3>Datas anuais</h3>
+  <div class="list" id="mCom"></div>
+  <form class="mform" id="fCom">
+    <input type="hidden" id="cId">
+    <div class="row"><input id="cTitulo" required maxlength="120" placeholder="Nome (ex.: Fundação da SGI (26/01/1975))"></div>
+    <div class="row"><label class="fld">Dia<input id="cDia" type="number" min="1" max="31" required></label><label class="fld">Mês<select id="cMes"></select></label><label class="fld">Tipo<select id="cCat"><option value="comemorativa">Data comemorativa</option><option value="feriado">Feriado fixo</option></select></label></div>
+    <div class="row"><label class="fld grow">Vale para<select id="cUn"></select></label></div>
+    <div class="row"><button class="btn main" id="cOk">Adicionar data</button><button type="button" class="btn" id="cCancel" hidden>Cancelar edição</button></div>
+  </form>
+
+  <h3>Orientações do mês</h3>
+  <div class="list" id="mOri"></div>
+  <form class="mform" id="fOri">
+    <input type="hidden" id="oId">
+    <div class="row"><textarea id="oTexto" required maxlength="300" rows="2" placeholder="Ex.: Realizar reunião para convidados e agendar entrevista"></textarea></div>
+    <div class="row"><label class="fld">De<select id="oMi"></select></label><label class="fld">Até<select id="oMf"></select></label><label class="fld grow">Vale para<select id="oUn"></select></label></div>
+    <div class="row"><button class="btn main" id="oOk">Adicionar orientação</button><button type="button" class="btn" id="oCancel" hidden>Cancelar edição</button></div>
+  </form>
+</section>
 
 <section id="permView" hidden>
   <h2>Administração</h2>
@@ -101,21 +143,31 @@
       <label>Calendário<select id="fUn"></select></label>
       <label>Tipo<select id="fTipo"></select></label>
     </div>
-    <div class="three">
+    <fieldset id="fDivsBox" class="chips" hidden><legend>Divisões <small>(deixe vazio se for para todos)</small></legend><div id="fDivs"></div></fieldset>
+    <div class="two">
       <label>Data<input id="fData" type="date" required></label>
-      <label>Início<input id="fHora" type="time" required value="19:00"></label>
+      <label>Termina em <small>(se durar vários dias)</small><input id="fAteData" type="date"></label>
+    </div>
+    <label>Horário<select id="fHs">
+      <option value="definido">Com horário</option>
+      <option value="dia_inteiro">Dia inteiro (sem horário)</option>
+      <option value="a_definir">Horário a definir</option>
+    </select></label>
+    <div class="two" id="fHoras">
+      <label>Início<input id="fHora" type="time" value="19:00"></label>
       <label>Fim <small>(opcional)</small><input id="fFim" type="time"></label>
     </div>
-    <label>Local<input id="fLocal" maxlength="150" placeholder="Ex.: Casa da irmã Rute"></label>
-    <label>Responsável<input id="fResp" maxlength="100" placeholder="Ex.: Irmã Lúcia"></label>
+    <div class="two">
+      <label>Modalidade<select id="fModal"><option value="">Não informar</option><option value="presencial">Presencial</option><option value="online">Online / virtual</option><option value="hibrido">Presencial e online</option></select></label>
+      <label>Local<input id="fLocal" maxlength="150" placeholder="Ex.: Casa da irmã Rute"></label>
+    </div>
+    <div class="two">
+      <label>Responsável<input id="fResp" maxlength="100" placeholder="Ex.: Irmã Lúcia"></label>
+      <label>Quem realiza <small>(opcional)</small><input id="fReal" maxlength="100" placeholder="Ex.: Cada RM, por polo"></label>
+    </div>
     <label>Observações <small>(opcional)</small><textarea id="fDesc" rows="2" maxlength="500" placeholder="Ex.: Levar um prato de doce"></textarea></label>
     <div id="repBox" class="two">
-      <label>Repetir<select id="fRep">
-        <option value="">Não repetir</option>
-        <option value="7">Toda semana</option>
-        <option value="14">A cada 2 semanas</option>
-        <option value="m">Todo mês</option>
-      </select></label>
+      <label>Repetir<select id="fRep"></select></label>
       <label id="repAteL" hidden>Repetir até<input id="fAte" type="date"></label>
     </div>
     <label class="ck" id="serieBox" hidden><input type="checkbox" id="fSerie"><span>Aplicar também às próximas atividades desta repetição</span></label>
@@ -131,6 +183,7 @@
 <dialog id="dia" aria-labelledby="diaT">
   <div class="detail">
     <div class="dhead"><h3 id="diaT"></h3><button class="btn" id="fechar"><span class="material-symbols-outlined" aria-hidden="true">close</span> Fechar</button></div>
+    <div id="marcosDia"></div>
     <div id="detail"></div>
     <div class="ok"><button class="btn main" id="novoDia"><span class="material-symbols-outlined" aria-hidden="true">add</span> Nova atividade neste dia</button></div>
   </div>
@@ -154,7 +207,7 @@
 </dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="config.js?v=7"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

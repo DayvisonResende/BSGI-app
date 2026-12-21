@@ -1,41 +1,58 @@
-/* Calendário de atividades — HTML + CSS + JS + Supabase
-   Se config.js não estiver preenchido, roda em modo demonstração (localStorage). */
+/* Nittei — calendário de atividades — HTML + CSS + JS + Supabase
+   Se config.js não estiver preenchido (ou a URL tiver ?demo), roda em modo demonstração (localStorage). */
 (() => {
 'use strict';
 
 const cfg = window.APP_CONFIG || {};
-const DEMO = !cfg.SUPABASE_URL || /COLE_AQUI/.test(cfg.SUPABASE_URL) || !window.supabase;
+const DEMO = !cfg.SUPABASE_URL || /COLE_AQUI/.test(cfg.SUPABASE_URL) || !window.supabase || /[?&]demo\b/.test(location.search);
 
 /* ---------------- utilidades ---------------- */
 const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const MES3 = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 const DIAS = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+const DIAS_LONGO = ['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
+const MODAL = { presencial: 'Presencial', online: 'Online', hibrido: 'Presencial e online' };
 const pad = n => String(n).padStart(2, '0');
 const key = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const parse = s => { const [a, m, d] = s.split('-').map(Number); return new Date(a, m - 1, d); };
 const addDias = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return key(d); };
+const difDias = (a, b) => Math.round((parse(b) - parse(a)) / 864e5);
+const fmtBR = s => s.split('-').reverse().join('/');
+const fmtCurto = s => { const [, m, d] = s.split('-'); return d + '/' + m; };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = i => document.getElementById(i);
 const ic = n => `<span class="material-symbols-outlined" aria-hidden="true">${n}</span>`;
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id' + Date.now() + Math.random().toString(16).slice(2));
 const hojeK = () => key(new Date());
-const hh = h => h.replace(':00', 'h').replace(':', 'h');
-const horario = e => e.ini + (e.fim ? '–' + e.fim : '');
+const hh = h => (h || '').replace(':00', 'h').replace(':', 'h');
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
-const cmp = (a, b) => (a.data + a.ini).localeCompare(b.data + b.ini) || a.titulo.localeCompare(b.titulo);
+const sk = e => e.hs === 'definido' ? (e.ini || '00:00') : e.hs === 'dia_inteiro' ? '00:00' : '99:99';
+const cmp = (a, b) => (a.data + sk(a)).localeCompare(b.data + sk(b)) || a.titulo.localeCompare(b.titulo);
+const fimDe = e => e.ate || e.data;
+const cobre = (e, k) => e.data <= k && fimDe(e) >= k;
+const horario = e => e.hs === 'dia_inteiro' ? 'Dia inteiro' : e.hs === 'a_definir' ? 'Horário a definir' : e.ini + (e.fim ? '–' + e.fim : '');
+const txt = cor => { const n = parseInt(cor.slice(1), 16); const l = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; return l > 0.62 ? '#1d1600' : '#fff'; };
+const setOpts = (el, html) => {
+  if (el.dataset.sig === html) return;
+  const v = el.value; el.innerHTML = html; el.dataset.sig = html;
+  if ([...el.options].some(o => o.value === v)) el.value = v;
+};
 
 function msgErro(e) {
   const m = (e && (e.message || e.error_description)) || String(e);
-  if (/row-level security|permission denied|violates/i.test(m)) return 'Você não tem permissão para fazer isso.';
+  if (/row-level security|permission denied|violates row/i.test(m)) return 'Você não tem permissão para fazer isso.';
   if (/Invalid login/i.test(m)) return 'E-mail ou senha incorretos.';
-  if (/already registered/i.test(m)) return 'Este e-mail já tem conta. Use "Entrar".';
+  if (/already registered|duplicate key/i.test(m)) return 'Este item já existe.';
   if (/Password should be/i.test(m)) return 'A senha precisa ter pelo menos 6 caracteres.';
   if (/Email not confirmed/i.test(m)) return 'Confirme seu e-mail pelo link que enviamos e tente de novo.';
   if (/rate limit/i.test(m)) return 'Muitas tentativas. Aguarde um pouco e tente de novo.';
   if (/Failed to fetch|NetworkError/i.test(m)) return 'Sem conexão com a internet.';
   if (/foreign key|referenced/i.test(m)) return 'Não dá para apagar: ainda existem itens ligados a isto.';
+  if (/ciclo/i.test(m)) return 'Uma unidade não pode ficar dentro dela mesma.';
+  if (/does not exist|schema cache|Could not find/i.test(m)) return 'O banco ainda não foi atualizado. Rode o arquivo supabase/schema.sql no SQL Editor do Supabase.';
   return m;
 }
 
@@ -62,19 +79,35 @@ function ask(titulo, msg, botoes) {
 }
 
 /* ---------------- repetição ---------------- */
+function infoNth(s) {
+  const d = parse(s), ult = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  return { w: d.getDay(), n: Math.ceil(d.getDate() / 7), ultima: d.getDate() + 7 > ult };
+}
+function dataNth(ano, mes, w, n, ultima) {
+  if (ultima) { const u = new Date(ano, mes + 1, 0); u.setDate(u.getDate() - ((u.getDay() - w + 7) % 7)); return u; }
+  const p = new Date(ano, mes, 1); p.setDate(1 + ((w - p.getDay() + 7) % 7) + (n - 1) * 7); return p;
+}
+function opcoesRep(data) {
+  const d = parse(data || hojeK()), { w, n, ultima } = infoNth(key(d));
+  let h = '<option value="">Não repetir</option><option value="7">Toda semana</option><option value="14">A cada 2 semanas</option>';
+  h += `<option value="m">Todo mês, no dia ${d.getDate()}</option>`;
+  if (n <= 4) h += `<option value="n">Todo mês, na ${n}ª ${DIAS_LONGO[w]}</option>`;
+  if (ultima) h += `<option value="u">Todo mês, na última ${DIAS_LONGO[w]}</option>`;
+  return h;
+}
 function gerarDatas(inicio, rep, ate) {
   const out = [inicio];
   if (!rep) return out;
-  const base = parse(inicio), fim = parse(ate);
+  const base = parse(inicio), fim = parse(ate), { w, n } = infoNth(inicio);
   for (let i = 1; i < 104; i++) {
     let d;
     if (rep === 'm') {
       d = new Date(base.getFullYear(), base.getMonth() + i, 1);
       const ult = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
       d.setDate(Math.min(base.getDate(), ult));
-    } else {
-      d = new Date(base); d.setDate(base.getDate() + i * Number(rep));
-    }
+    } else if (rep === 'n' || rep === 'u') {
+      d = dataNth(base.getFullYear(), base.getMonth() + i, w, n, rep === 'u');
+    } else { d = new Date(base); d.setDate(base.getDate() + i * Number(rep)); }
     if (d > fim) break;
     out.push(key(d));
   }
@@ -83,17 +116,20 @@ function gerarDatas(inicio, rep, ate) {
 
 /* ---------------- camada de dados ---------------- */
 const dbToApp = r => ({
-  id: r.id, un: r.unidade_id, tipo: r.tipo_id, titulo: r.titulo, data: r.data,
-  ini: (r.hora_inicio || '').slice(0, 5), fim: (r.hora_fim || '').slice(0, 5),
-  local: r.local || '', resp: r.responsavel || '', desc: r.descricao || '', serie: r.serie_id || null
+  id: r.id, un: r.unidade_id, tipo: r.tipo_id, titulo: r.titulo, data: r.data, ate: r.data_fim || null,
+  hs: r.hora_status || 'definido', ini: (r.hora_inicio || '').slice(0, 5), fim: (r.hora_fim || '').slice(0, 5),
+  local: r.local || '', resp: r.responsavel || '', desc: r.descricao || '', serie: r.serie_id || null,
+  modal: r.modalidade || '', real: r.realizacao || '', divs: r.divisoes || []
 });
 const appToDb = e => ({
-  unidade_id: e.un, tipo_id: e.tipo || null, titulo: e.titulo, data: e.data,
-  hora_inicio: e.ini, hora_fim: e.fim || null, local: e.local || null,
-  responsavel: e.resp || null, descricao: e.desc || null, serie_id: e.serie || null
+  unidade_id: e.un, tipo_id: e.tipo || null, titulo: e.titulo, data: e.data, data_fim: e.ate || null,
+  hora_status: e.hs, hora_inicio: e.hs === 'definido' ? e.ini : null, hora_fim: e.hs === 'definido' ? (e.fim || null) : null,
+  local: e.local || null, responsavel: e.resp || null, descricao: e.desc || null, serie_id: e.serie || null,
+  modalidade: e.modal || null, realizacao: e.real || null, divisoes: e.divs || []
 });
 const patchDb = p => {
-  const m = { un: 'unidade_id', tipo: 'tipo_id', titulo: 'titulo', ini: 'hora_inicio', fim: 'hora_fim', local: 'local', resp: 'responsavel', desc: 'descricao' };
+  const m = { un: 'unidade_id', tipo: 'tipo_id', titulo: 'titulo', data: 'data', ate: 'data_fim', hs: 'hora_status', ini: 'hora_inicio', fim: 'hora_fim',
+    local: 'local', resp: 'responsavel', desc: 'descricao', modal: 'modalidade', real: 'realizacao', divs: 'divisoes' };
   const o = {};
   for (const k in p) o[m[k]] = (p[k] === '' ? null : p[k]);
   return o;
@@ -102,23 +138,45 @@ const patchDb = p => {
 function sbApi() {
   const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
   const ok = r => { if (r.error) throw r.error; return r.data; };
+  const ins = (t, o) => sb.from(t).insert(o).then(ok);
+  const upd = (t, id, o) => sb.from(t).update(o).eq('id', id).then(ok);
+  const del = (t, id) => sb.from(t).delete().eq('id', id).then(ok);
   return {
     demo: false,
     async base() {
-      const [un, tipos] = await Promise.all([
+      const [un, niv, tipos, divs] = await Promise.all([
         sb.from('unidades').select('*').order('ordem').order('nome').then(ok),
-        sb.from('tipos').select('*').order('ordem').order('nome').then(ok)
+        sb.from('niveis').select('*').order('ordem').order('nome').then(ok),
+        sb.from('tipos').select('*').order('ordem').order('nome').then(ok),
+        sb.from('divisoes').select('*').order('ordem').order('sigla').then(ok)
       ]);
-      return { un: un.map(u => ({ id: u.id, nome: u.nome, tipo: u.tipo, pai: u.pai_id })), tipos: tipos.map(t => ({ id: t.id, nome: t.nome, cor: t.cor })) };
+      return {
+        un: un.map(u => ({ id: u.id, nome: u.nome, nivel: u.nivel_id, pai: u.pai_id })),
+        niveis: niv.map(n => ({ id: n.id, nome: n.nome })),
+        tipos: tipos.map(t => ({ id: t.id, nome: t.nome, cor: t.cor })),
+        divs: divs.map(d => ({ id: d.id, sigla: d.sigla, nome: d.nome || '', cor: d.cor }))
+      };
     },
     async eventos(de, ate) {
       const out = []; const P = 1000;
       for (let from = 0; ; from += P) {
-        const r = ok(await sb.from('atividades').select('*').gte('data', de).lte('data', ate).order('data').order('hora_inicio').range(from, from + P - 1));
+        const r = ok(await sb.from('atividades').select('*').lte('data', ate).or(`data.gte.${de},data_fim.gte.${de}`).order('data').order('hora_inicio').range(from, from + P - 1));
         out.push(...r);
         if (r.length < P) break;
       }
       return out.map(dbToApp);
+    },
+    async marcos(de, ate) {
+      const [p, c, o] = await Promise.all([
+        sb.from('periodos').select('*').lte('data_ini', ate).gte('data_fim', de).order('data_ini').then(ok),
+        sb.from('comemorativas').select('*').order('mes').order('dia').then(ok),
+        sb.from('orientacoes').select('*').gte('ano', +de.slice(0, 4)).lte('ano', +ate.slice(0, 4)).order('ordem').order('created_at').then(ok)
+      ]);
+      return {
+        periodos: p.map(x => ({ id: x.id, un: x.unidade_id, titulo: x.titulo, cat: x.categoria, ini: x.data_ini, fim: x.data_fim, cor: x.cor })),
+        com: c.map(x => ({ id: x.id, un: x.unidade_id, mes: x.mes, dia: x.dia, titulo: x.titulo, cat: x.categoria })),
+        ori: o.map(x => ({ id: x.id, un: x.unidade_id, texto: x.texto, ano: x.ano, mi: x.mes_ini, mf: x.mes_fim }))
+      };
     },
     async session() { const { data } = await sb.auth.getSession(); return data.session ? { email: data.session.user.email.toLowerCase() } : null; },
     onAuth(cb) { sb.auth.onAuthStateChange((ev, s) => cb(ev, s ? { email: s.user.email.toLowerCase() } : null)); },
@@ -152,97 +210,156 @@ function sbApi() {
       if (on) ok(await sb.from('permissoes').upsert({ email, unidade_id: unidade }));
       else ok(await sb.from('permissoes').delete().eq('email', email).eq('unidade_id', unidade));
     },
-    async addUn(nome, tipo, pai) { ok(await sb.from('unidades').insert({ nome, tipo, pai_id: pai || null })); },
-    async renUn(id, nome) { ok(await sb.from('unidades').update({ nome }).eq('id', id)); },
-    async delUn(id) { ok(await sb.from('unidades').delete().eq('id', id)); },
-    async addTipo(nome, cor) { ok(await sb.from('tipos').insert({ nome, cor })); },
-    async updTipo(id, nome, cor) { ok(await sb.from('tipos').update({ nome, cor }).eq('id', id)); },
-    async delTipo(id) { ok(await sb.from('tipos').delete().eq('id', id)); },
+    addUn: (nome, nivel, pai) => ins('unidades', { nome, nivel_id: nivel || null, pai_id: pai || null }),
+    updUn: (id, o) => upd('unidades', id, { nome: o.nome, nivel_id: o.nivel || null, pai_id: o.pai || null }),
+    delUn: id => del('unidades', id),
+    addNivel: (nome, ordem) => ins('niveis', { nome, ordem }),
+    renNivel: (id, nome) => upd('niveis', id, { nome }),
+    delNivel: id => del('niveis', id),
+    addDiv: (sigla, nome, cor) => ins('divisoes', { sigla, nome: nome || null, cor }),
+    updDiv: (id, sigla, nome, cor) => upd('divisoes', id, { sigla, nome: nome || null, cor }),
+    delDiv: id => del('divisoes', id),
+    addTipo: (nome, cor) => ins('tipos', { nome, cor }),
+    updTipo: (id, nome, cor) => upd('tipos', id, { nome, cor }),
+    delTipo: id => del('tipos', id),
+    addPeriodo: p => ins('periodos', { unidade_id: p.un, titulo: p.titulo, categoria: p.cat, data_ini: p.ini, data_fim: p.fim, cor: p.cor }),
+    updPeriodo: (id, p) => upd('periodos', id, { unidade_id: p.un, titulo: p.titulo, categoria: p.cat, data_ini: p.ini, data_fim: p.fim, cor: p.cor }),
+    delPeriodo: id => del('periodos', id),
+    addCom: c => ins('comemorativas', { unidade_id: c.un, mes: c.mes, dia: c.dia, titulo: c.titulo, categoria: c.cat }),
+    updCom: (id, c) => upd('comemorativas', id, { unidade_id: c.un, mes: c.mes, dia: c.dia, titulo: c.titulo, categoria: c.cat }),
+    delCom: id => del('comemorativas', id),
+    addOri: o => ins('orientacoes', { unidade_id: o.un, texto: o.texto, ano: o.ano, mes_ini: o.mi, mes_fim: o.mf }),
+    updOri: (id, o) => upd('orientacoes', id, { unidade_id: o.un, texto: o.texto, mes_ini: o.mi, mes_fim: o.mf }),
+    delOri: id => del('orientacoes', id),
     assinar(cb) {
       let t;
       const f = () => { clearTimeout(t); t = setTimeout(cb, 400); };
-      sb.channel('agenda')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'atividades' }, f)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'unidades' }, f)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'tipos' }, f)
-        .subscribe();
+      let ch = sb.channel('agenda');
+      for (const tb of ['atividades', 'unidades', 'niveis', 'tipos', 'divisoes', 'periodos', 'comemorativas', 'orientacoes'])
+        ch = ch.on('postgres_changes', { event: '*', schema: 'public', table: tb }, f);
+      ch.subscribe();
     }
   };
 }
 
 /* Modo demonstração: mesma interface, dados no navegador */
 function demoApi() {
-  const K = 'agenda-demo-v2';
+  const K = 'agenda-demo-v3';
   const exemplo = () => {
     const un = [
-      { id: 'sede', nome: 'Igreja sede', tipo: 'geral' },
-      { id: 'd1', nome: 'Distrito Norte', tipo: 'distrito' },
-      { id: 'c1', nome: 'Célula Esperança', tipo: 'celula', pai: 'd1' },
-      { id: 'c2', nome: 'Célula Vida Nova', tipo: 'celula', pai: 'd1' },
-      { id: 'd2', nome: 'Distrito Sul', tipo: 'distrito' },
-      { id: 'c3', nome: 'Célula Fé', tipo: 'celula', pai: 'd2' },
-      { id: 'c4', nome: 'Célula Graça', tipo: 'celula', pai: 'd2' }
+      { id: 'sede', nome: 'Sede', nivel: 'n0', pai: null },
+      { id: 'd1', nome: 'Distrito Norte', nivel: 'n1', pai: 'sede' },
+      { id: 'c1', nome: 'Célula Esperança', nivel: 'n2', pai: 'd1' },
+      { id: 'c2', nome: 'Célula Vida Nova', nivel: 'n2', pai: 'd1' },
+      { id: 'd2', nome: 'Distrito Sul', nivel: 'n1', pai: 'sede' },
+      { id: 'c3', nome: 'Célula Fé', nivel: 'n2', pai: 'd2' },
+      { id: 'c4', nome: 'Célula Graça', nivel: 'n2', pai: 'd2' }
     ];
+    const niveis = [{ id: 'n0', nome: 'Sede' }, { id: 'n1', nome: 'Distrito' }, { id: 'n2', nome: 'Célula' }];
     const tipos = [
       { id: 'culto', nome: 'Celebração', cor: '#1f5fbf' }, { id: 'oracao', nome: 'Oração', cor: '#7b3fb2' },
       { id: 'estudo', nome: 'Estudo', cor: '#2e7d32' }, { id: 'jovens', nome: 'Jovens', cor: '#d35400' },
       { id: 'social', nome: 'Ação social', cor: '#c0392b' }, { id: 'festa', nome: 'Festa / Evento', cor: '#8a6d00' },
       { id: 'reuniao', nome: 'Reunião', cor: '#4b5563' }
     ];
+    const divs = [{ id: 'dv1', sigla: 'DF', nome: 'Divisão Feminina', cor: '#c2185b' }, { id: 'dv2', sigla: 'DS', nome: 'Divisão dos Senhores', cor: '#1565c0' }, { id: 'dv3', sigla: 'JS', nome: 'Juventude', cor: '#ef6c00' }];
     const membros = [
       { email: 'pr.marcos@demo', nome: 'Pr. Marcos', papel: 'admin', perms: [] },
       { email: 'ana@demo', nome: 'Ana Souza', papel: 'editor', perms: ['c1'] },
       { email: 'joao@demo', nome: 'João Pereira', papel: 'editor', perms: ['d1'] }
     ];
     const ev = [];
-    const add = (un, data, ini, titulo, tipo, local, resp, fim = '') => ev.push({ id: uid(), un, data, ini, fim, titulo, tipo, local, resp, desc: '', serie: null });
+    const add = (un, data, ini, titulo, tipo, local, resp, fim = '', extra = {}) => ev.push({ id: uid(), un, data, ate: null, hs: ini ? 'definido' : 'dia_inteiro', ini: ini || '', fim, titulo, tipo, local, resp, desc: '', serie: null, modal: '', real: '', divs: [], ...extra });
     const t = new Date(), a = new Date(t.getFullYear(), t.getMonth() - 1, 1), b = new Date(t.getFullYear(), t.getMonth() + 4, 0);
     const cel = { c1: [2, 'Casa da família Souza', 'Ana Souza'], c2: [3, 'Casa do irmão Tiago', 'Tiago Alves'], c3: [4, 'Casa da irmã Rute', 'Rute Melo'], c4: [5, 'Casa da família Lima', 'Carla Lima'] };
     for (const d = new Date(a); d <= b; d.setDate(d.getDate() + 1)) {
       const k = key(d), w = d.getDay(), n = d.getDate();
       if (w === 0) { add('sede', k, '09:00', 'Celebração da manhã', 'culto', 'Templo principal', 'Pe. Antônio', '10:30'); add('sede', k, '19:00', 'Celebração da noite', 'culto', 'Templo principal', 'Pr. Marcos', '20:30'); }
-      if (w === 3) add('sede', k, '19:30', 'Grupo de oração', 'oracao', 'Capela', 'Dona Cida');
-      if (w === 6) add('sede', k, '17:00', 'Encontro de jovens', 'jovens', 'Salão de festas', 'Júlia e Rafael');
+      if (w === 0 && n >= 15 && n <= 21) add('sede', k, '', 'Dia dos Grupos Horizontais', 'reuniao', '', '');
+      if (w === 3) add('sede', k, '19:30', 'Grupo de oração', 'oracao', 'Capela', 'Dona Cida', '', { divs: ['dv1'] });
+      if (w === 6) add('sede', k, '17:00', 'Encontro de jovens', 'jovens', 'Salão de festas', 'Júlia e Rafael', '', { divs: ['dv3'] });
       for (const [c, [wd, loc, r]] of Object.entries(cel)) if (w === wd) add(c, k, '20:00', 'Reunião da célula', 'estudo', loc, r);
       if (w === 6 && n <= 7) add('d1', k, '08:30', 'Distribuição de cestas básicas', 'social', 'Pátio do Distrito Norte', 'João Pereira');
-      if (w === 1 && n <= 7) add('d1', k, '19:30', 'Reunião de líderes do distrito', 'reuniao', 'Sala 1', 'João Pereira');
+      if (w === 1 && n <= 7) add('d1', k, '19:30', 'Reunião de líderes do distrito', 'reuniao', 'Sala 1', 'João Pereira', '', { modal: 'online' });
     }
-    return { un, tipos, membros, ev, sessao: null };
+    const r = new Date(t.getFullYear(), t.getMonth() + 1, 19);
+    add('d2', key(r), '', 'Retiro do Distrito Sul', 'jovens', 'Chácara Esperança', 'Carla Lima', '', { ate: addDias(key(r), 2), hs: 'dia_inteiro' });
+    add('sede', key(new Date(t.getFullYear(), t.getMonth(), Math.min(t.getDate() + 3, 28))), '', 'Gongyokai (horário a definir)', 'oracao', 'Templo principal', 'Pr. Marcos', '', { hs: 'a_definir' });
+    const y = t.getFullYear();
+    const periodos = [
+      { id: uid(), un: null, titulo: 'Semana da Juventude Soka', cat: 'periodo', ini: key(new Date(y, t.getMonth() + 1, 10)), fim: key(new Date(y, t.getMonth() + 1, 16)), cor: '#fbbf24' },
+      { id: uid(), un: 'd1', titulo: 'Semana de organização de base', cat: 'periodo', ini: key(new Date(y, t.getMonth() + 1, 17)), fim: key(new Date(y, t.getMonth() + 1, 23)), cor: '#cbd5e1' },
+      { id: uid(), un: null, titulo: 'Recesso de atividades', cat: 'periodo', ini: key(new Date(y, 11, 20)), fim: key(new Date(y, 11, 31)), cor: '#ffe600' }
+    ];
+    const com = [
+      [1, 1, 'Confraternização Universal', 'feriado'], [4, 21, 'Dia do Tiradentes / Dia da Família', 'feriado'], [5, 1, 'Dia do Trabalho / Dia da Família', 'feriado'],
+      [9, 7, 'Dia da Independência do Brasil / Dia da Família', 'feriado'], [10, 12, 'Dia da Nossa Sra. Aparecida / Dia da Família', 'feriado'],
+      [11, 2, 'Dia de Finados / Dia da Família', 'feriado'], [11, 15, 'Dia da Proclamação da República / Dia da Família', 'feriado'], [12, 25, 'Natal', 'feriado'],
+      [t.getMonth() + 1, Math.min(t.getDate() + 5, 28), 'Fundação da comunidade (exemplo)', 'comemorativa']
+    ].map(([mes, dia, titulo, cat]) => ({ id: uid(), un: null, mes, dia, titulo, cat }));
+    const ori = [
+      { id: uid(), un: null, texto: 'Realizar reunião para convidados e agendar entrevista', ano: y, mi: 1, mf: 12 },
+      { id: uid(), un: 'd1', texto: 'Movimento de visitas no distrito', ano: y, mi: Math.max(1, t.getMonth() + 1 - 1), mf: Math.min(12, t.getMonth() + 1 + 1) }
+    ];
+    return { un, niveis, tipos, divs, membros, ev, periodos, com, ori, sessao: null };
   };
   let D = store.get(K, null) || exemplo();
   const save = () => store.set(K, D);
-  const arr = (x) => JSON.parse(JSON.stringify(x));
-  const eu = email => { const m = D.membros.find(x => x.email === email); return m ? arr(m) : null; };
+  const cp = x => JSON.parse(JSON.stringify(x));
+  const em = e => D.membros.find(m => m.email === e);
   return {
     demo: true,
-    async base() { return arr({ un: D.un, tipos: D.tipos }); },
-    async eventos(de, ate) { return arr(D.ev.filter(e => e.data >= de && e.data <= ate)); },
+    async base() { return cp({ un: D.un, niveis: D.niveis, tipos: D.tipos, divs: D.divs }); },
+    async eventos(de, ate) { return cp(D.ev.filter(e => e.data <= ate && fimDe(e) >= de)); },
+    async marcos(de, ate) {
+      return cp({ periodos: D.periodos.filter(p => p.ini <= ate && p.fim >= de), com: D.com, ori: D.ori.filter(o => o.ano >= +de.slice(0, 4) && o.ano <= +ate.slice(0, 4)) });
+    },
     async session() { return D.sessao ? { email: D.sessao } : null; },
     onAuth() {},
-    contasDemo() { return arr(D.membros); },
+    contasDemo() { return cp(D.membros); },
     async entrarDemo(email) { D.sessao = email; save(); },
     async signOut() { D.sessao = null; save(); },
-    async eu(email) { return eu(email); },
-    async inserir(l) { D.ev.push(...arr(l)); save(); },
-    async atualizar(id, p) { const e = D.ev.find(x => x.id === id); if (e) Object.assign(e, p); save(); },
-    async atualizarSerie(s, desde, p) { D.ev.filter(e => e.serie === s && e.data >= desde).forEach(e => Object.assign(e, p)); save(); },
+    async eu(email) { const m = em(email); return m ? cp(m) : null; },
+    async inserir(l) { D.ev.push(...cp(l)); save(); },
+    async atualizar(id, p) { const e = D.ev.find(x => x.id === id); if (e) Object.assign(e, cp(p)); save(); },
+    async atualizarSerie(s, desde, p) { D.ev.filter(e => e.serie === s && e.data >= desde).forEach(e => Object.assign(e, cp(p))); save(); },
     async apagar(id) { D.ev = D.ev.filter(e => e.id !== id); save(); },
     async apagarSerie(s, desde) { D.ev = D.ev.filter(e => !(e.serie === s && e.data >= desde)); save(); },
-    async membros() { return arr(D.membros); },
-    async addMembro(email, nome, papel) { if (D.membros.some(m => m.email === email)) throw new Error('already registered'); D.membros.push({ email, nome, papel, perms: [] }); save(); },
-    async setPapel(email, papel) { D.membros.find(m => m.email === email).papel = papel; save(); },
+    async membros() { return cp(D.membros); },
+    async addMembro(email, nome, papel) { if (em(email)) throw new Error('duplicate key'); D.membros.push({ email, nome, papel, perms: [] }); save(); },
+    async setPapel(email, papel) { em(email).papel = papel; save(); },
     async delMembro(email) { D.membros = D.membros.filter(m => m.email !== email); save(); },
-    async setPerm(email, un, on) { const m = D.membros.find(x => x.email === email); m.perms = m.perms.filter(p => p !== un); if (on) m.perms.push(un); save(); },
-    async addUn(nome, tipo, pai) { D.un.push({ id: uid(), nome, tipo, pai: pai || undefined }); save(); },
-    async renUn(id, nome) { D.un.find(u => u.id === id).nome = nome; save(); },
+    async setPerm(email, un, on) { const m = em(email); m.perms = m.perms.filter(p => p !== un); if (on) m.perms.push(un); save(); },
+    async addUn(nome, nivel, pai) { D.un.push({ id: uid(), nome, nivel: nivel || null, pai: pai || null }); save(); },
+    async updUn(id, o) {
+      let p = o.pai || null;
+      while (p) { if (p === id) throw new Error('ciclo'); p = D.un.find(u => u.id === p)?.pai; }
+      Object.assign(D.un.find(u => u.id === id), { nome: o.nome, nivel: o.nivel || null, pai: o.pai || null }); save();
+    },
     async delUn(id) {
       if (D.un.some(u => u.pai === id)) throw new Error('foreign key');
       D.un = D.un.filter(u => u.id !== id); D.ev = D.ev.filter(e => e.un !== id);
+      D.periodos = D.periodos.filter(p => p.un !== id); D.com = D.com.filter(c => c.un !== id); D.ori = D.ori.filter(o => o.un !== id);
       D.membros.forEach(m => m.perms = m.perms.filter(p => p !== id)); save();
     },
+    async addNivel(nome) { D.niveis.push({ id: uid(), nome }); save(); },
+    async renNivel(id, nome) { D.niveis.find(n => n.id === id).nome = nome; save(); },
+    async delNivel(id) { D.niveis = D.niveis.filter(n => n.id !== id); D.un.forEach(u => { if (u.nivel === id) u.nivel = null; }); save(); },
+    async addDiv(sigla, nome, cor) { D.divs.push({ id: uid(), sigla, nome: nome || '', cor }); save(); },
+    async updDiv(id, sigla, nome, cor) { Object.assign(D.divs.find(d => d.id === id), { sigla, nome: nome || '', cor }); save(); },
+    async delDiv(id) { D.divs = D.divs.filter(d => d.id !== id); D.ev.forEach(e => e.divs = e.divs.filter(x => x !== id)); save(); },
     async addTipo(nome, cor) { D.tipos.push({ id: uid(), nome, cor }); save(); },
-    async updTipo(id, nome, cor) { const t = D.tipos.find(x => x.id === id); t.nome = nome; t.cor = cor; save(); },
+    async updTipo(id, nome, cor) { Object.assign(D.tipos.find(t => t.id === id), { nome, cor }); save(); },
     async delTipo(id) { D.tipos = D.tipos.filter(t => t.id !== id); D.ev.forEach(e => { if (e.tipo === id) e.tipo = null; }); save(); },
+    async addPeriodo(p) { D.periodos.push({ id: uid(), ...cp(p) }); save(); },
+    async updPeriodo(id, p) { Object.assign(D.periodos.find(x => x.id === id), cp(p)); save(); },
+    async delPeriodo(id) { D.periodos = D.periodos.filter(x => x.id !== id); save(); },
+    async addCom(c) { D.com.push({ id: uid(), ...cp(c) }); save(); },
+    async updCom(id, c) { Object.assign(D.com.find(x => x.id === id), cp(c)); save(); },
+    async delCom(id) { D.com = D.com.filter(x => x.id !== id); save(); },
+    async addOri(o) { D.ori.push({ id: uid(), ...cp(o) }); save(); },
+    async updOri(id, o) { Object.assign(D.ori.find(x => x.id === id), cp(o)); save(); },
+    async delOri(id) { D.ori = D.ori.filter(x => x.id !== id); save(); },
     assinar() {}
   };
 }
@@ -253,55 +370,97 @@ const api = DEMO ? demoApi() : sbApi();
 const t0 = new Date();
 const pref = store.get('agenda-pref', {});
 const S = {
-  un: [], tipos: [], ev: [], me: null, sessao: null,
+  un: [], niveis: [], tipos: [], divs: [], ev: [], periodos: [], com: [], ori: [], me: null, sessao: null,
   ano: t0.getFullYear(), mes: t0.getMonth(),
   view: pref.view || 'cal', sel: hojeK(),
-  off: pref.off || [], busca: '', filtro: pref.filtro || 'all',
-  admTab: 'pessoas', membros: [], carregando: true, erro: '', form: null
+  off: pref.off || [], busca: '', filtro: pref.filtro || 'all', abaixo: !!pref.abaixo, divisao: pref.divisao || '', ultimoTipo: pref.ultimoTipo || '',
+  admTab: 'pessoas', membros: [], membrosOk: false, carregando: true, erro: '', form: null, orientAberto: !matchMedia('(max-width:700px)').matches, forcaAdm: false
 };
-const salvarPref = () => store.set('agenda-pref', { view: S.view === 'perm' ? 'cal' : S.view, off: S.off, filtro: S.filtro });
+const salvarPref = () => store.set('agenda-pref', { view: ['perm', 'marcos'].includes(S.view) ? 'cal' : S.view, off: S.off, filtro: S.filtro, abaixo: S.abaixo, divisao: S.divisao, ultimoTipo: S.ultimoTipo });
 
+/* ---------- unidades (árvore de qualquer profundidade) ---------- */
 const U = id => S.un.find(u => u.id === id);
 const T = id => S.tipos.find(t => t.id === id) || { nome: 'Sem tipo', cor: '#6b7280' };
-const isAdm = () => S.me?.papel === 'admin';
+const DV = id => S.divs.find(d => d.id === id);
+const nomeNivel = u => S.niveis.find(n => n.id === u.nivel)?.nome || '';
+const filhos = id => S.un.filter(u => u.pai === id);
+function ancestrais(id) { // a própria unidade e todas as de cima
+  const out = [], seen = new Set(); let u = U(id);
+  while (u && !seen.has(u.id)) { seen.add(u.id); out.push(u.id); u = U(u.pai); }
+  return out;
+}
+function descendentes(id) {
+  const out = [], seen = new Set();
+  const walk = i => filhos(i).forEach(c => { if (!seen.has(c.id)) { seen.add(c.id); out.push(c.id); walk(c.id); } });
+  walk(id); return out;
+}
+function arvore() { // lista plana na ordem da árvore, com profundidade
+  const out = [], seen = new Set();
+  const walk = (u, prof) => { if (seen.has(u.id)) return; seen.add(u.id); out.push({ u, prof }); filhos(u.id).forEach(c => walk(c, prof + 1)); };
+  S.un.filter(u => !u.pai || !U(u.pai)).forEach(r => walk(r, 0));
+  S.un.forEach(u => walk(u, 0));
+  return out;
+}
+const isAdm = () => S.me?.papel === 'admin' || S.me?.papel === 'dev';
 function pode(unId) {
   if (!S.me) return false;
-  if (S.me.papel === 'admin') return true;
-  const p = U(unId)?.pai;
-  return S.me.perms.includes(unId) || !!(p && S.me.perms.includes(p));
+  if (isAdm()) return true;
+  return ancestrais(unId).some(a => S.me.perms.includes(a));
 }
+const podeMarco = un => un ? pode(un) : isAdm();
 const editaveis = () => S.un.filter(u => pode(u.id));
-function noFiltro(e) {
-  const f = S.filtro;
-  if (f === 'all' || e.un === f) return true;
-  return U(f)?.tipo === 'distrito' && U(e.un)?.pai === f;
+const unNome = id => id ? (U(id)?.nome || '?') : 'Todos os calendários';
+function conjuntoVisivel() { // null = tudo
+  if (S.filtro === 'all' || !U(S.filtro)) return null;
+  const s = new Set(ancestrais(S.filtro));
+  if (S.abaixo) descendentes(S.filtro).forEach(i => s.add(i));
+  return s;
 }
-const visiveis = () => S.ev.filter(e => !S.off.includes(e.tipo || '_') && noFiltro(e)).sort(cmp);
+const divOk = e => !S.divisao || !e.divs.length || e.divs.includes(S.divisao);
+const visiveis = () => { const set = conjuntoVisivel(); return S.ev.filter(e => !S.off.includes(e.tipo || '_') && (!set || set.has(e.un)) && divOk(e)).sort(cmp); };
 function acesso(m) {
+  if (m.papel === 'dev') return 'Manutenção · acesso total';
   if (m.papel === 'admin') return 'Administrador · acesso a tudo';
-  return m.perms.length ? 'Pode editar: ' + m.perms.map(p => (U(p)?.nome || '?') + (U(p)?.tipo === 'distrito' ? ' (inteiro)' : '')).join(', ') : 'Sem acesso a nenhum calendário';
+  return m.perms.length ? 'Pode editar: ' + m.perms.map(p => (U(p)?.nome || '?') + (filhos(p).length ? ' (e tudo abaixo)' : '')).join(', ') : 'Sem acesso a nenhum calendário';
 }
+function opcoesUn(lista, todos) {
+  const ok = id => !lista || lista.some(u => u.id === id);
+  let h = todos ? '<option value="all">Todos os calendários</option>' : '';
+  for (const { u, prof } of arvore()) if (ok(u.id)) h += `<option value="${u.id}">${'   '.repeat(prof)}${prof ? '↳ ' : ''}${esc(u.nome)}</option>`;
+  return h;
+}
+
+/* ---------- marcos do dia (períodos, feriados, datas anuais) ---------- */
+const unOk = (id, set) => id == null || !set || set.has(id);
+function marcosDia(k) {
+  const set = conjuntoVisivel(), out = [];
+  for (const p of S.periodos) if (p.ini <= k && p.fim >= k && unOk(p.un, set)) out.push({ t: p.titulo, cat: p.cat, cor: p.cor, ini: p.ini });
+  const [, m, d] = k.split('-').map(Number);
+  for (const c of S.com) if (c.mes === m && c.dia === d && unOk(c.un, set)) out.push({ t: c.titulo, cat: c.cat === 'feriado' ? 'feriado' : 'comemorativa', cor: c.cat === 'feriado' ? '#ffe600' : '#7c4dff', ini: k });
+  return out;
+}
+const CAT_NOME = { periodo: 'Período', feriado: 'Feriado', comemorativa: 'Data comemorativa' };
 
 /* ---------------- carregamento ---------------- */
 let tokenCarga = 0;
 function janela() {
   const ini = new Date(S.ano, S.mes, 1); ini.setDate(1 - ini.getDay());
   const fim = new Date(S.ano, S.mes + 1, 0); fim.setDate(fim.getDate() + (6 - fim.getDay()));
-  const hoje = hojeK();
+  const hoje = hojeK(), p60 = addDias(hoje, 60);
   const de = key(ini) < hoje ? key(ini) : hoje;
-  const p60 = addDias(hoje, 60);
-  return [de, key(fim) > p60 ? key(fim) : p60];
+  return { de, ate: key(fim) > p60 ? key(fim) : p60, mi: key(ini), mf: key(fim) };
 }
 async function carregar({ base = false } = {}) {
   const tk = ++tokenCarga;
   S.carregando = true; S.erro = '';
   render();
   try {
-    if (base) { const b = await api.base(); S.un = b.un; S.tipos = b.tipos; }
-    const [de, ate] = janela();
-    const ev = await api.eventos(de, ate);
+    if (base) { const b = await api.base(); Object.assign(S, { un: b.un, niveis: b.niveis, tipos: b.tipos, divs: b.divs }); }
+    const j = janela();
+    const dm = j.mi < S.ano + '-01-01' ? j.mi : S.ano + '-01-01', am = j.mf > S.ano + '-12-31' ? j.mf : S.ano + '-12-31';
+    const [ev, mc] = await Promise.all([api.eventos(j.de, j.ate), api.marcos(dm, am)]);
     if (tk !== tokenCarga) return;
-    S.ev = ev;
+    S.ev = ev; S.periodos = mc.periodos; S.com = mc.com; S.ori = mc.ori;
   } catch (e) {
     if (tk !== tokenCarga) return;
     S.erro = 'Não foi possível carregar os dados: ' + msgErro(e);
@@ -315,46 +474,41 @@ async function carregarEu() {
 }
 
 /* ---------------- renderização ---------------- */
-function opcoesUn(lista, todos) {
-  const ok = id => !lista || lista.some(u => u.id === id);
-  let h = todos ? '<option value="all">Todos os calendários</option>' : '';
-  const g = S.un.find(u => u.tipo === 'geral');
-  if (g && ok(g.id)) h += `<option value="${g.id}">${esc(g.nome)}</option>`;
-  for (const d of S.un.filter(u => u.tipo === 'distrito')) {
-    const cs = S.un.filter(c => c.pai === d.id && ok(c.id));
-    if (!ok(d.id) && !cs.length) continue;
-    h += `<optgroup label="${esc(d.nome)}">` + (ok(d.id) ? `<option value="${d.id}">${esc(d.nome)}${todos ? ' (com células)' : ''}</option>` : '') + cs.map(c => `<option value="${c.id}">${esc(c.nome)}</option>`).join('') + '</optgroup>';
-  }
-  return h;
-}
-
 function render() {
   const logado = !!S.sessao;
   if (S.view === 'perm' && !isAdm()) S.view = 'cal';
-  document.title = cfg.NOME || 'Calendário de atividades';
-  $('titulo').textContent = cfg.NOME || 'Calendário de atividades';
+  if (S.view === 'marcos' && !editaveis().length) S.view = 'cal';
+  document.title = cfg.NOME || 'Nittei';
+  $('titulo').textContent = cfg.NOME || 'Nittei';
   $('sub').textContent = (cfg.SUBTITULO || '') + (cfg.SUBTITULO ? ' · ' : '') + (S.me ? 'Você está editando' : 'Aberto para todos, sem senha');
   $('demoBar').hidden = !DEMO;
-  $('views').innerHTML = [['cal', ic('calendar_month') + '<span>Calendário</span>'], ['list', ic('list') + '<span>Lista</span>'], ['prox', ic('upcoming') + '<span>Próximas</span>'], ...(isAdm() ? [['perm', ic('settings') + '<span>Admin</span>']] : [])]
+  $('views').innerHTML = [['cal', ic('calendar_month') + '<span>Calendário</span>'], ['list', ic('list') + '<span>Lista</span>'], ['prox', ic('upcoming') + '<span>Próximas</span>'],
+    ...(editaveis().length ? [['marcos', ic('flag') + '<span>Marcos</span>']] : []), ...(isAdm() ? [['perm', ic('settings') + '<span>Admin</span>']] : [])]
     .map(([k, n]) => `<button data-v="${k}" aria-pressed="${S.view === k}">${n}</button>`).join('');
   $('entrar').hidden = logado;
   $('admBar').hidden = !logado;
   if (logado) $('admTxt').textContent = S.me ? `${S.me.nome} · ${acesso(S.me)}` : `${S.sessao.email} · ainda sem acesso de edição (peça ao administrador para liberar este e-mail)`;
 
-  $('agenda').hidden = S.view === 'perm';
+  const agenda = ['cal', 'list', 'prox'].includes(S.view);
+  $('agenda').hidden = !agenda;
+  $('marcosView').hidden = S.view !== 'marcos';
   $('permView').hidden = S.view !== 'perm';
   $('calView').hidden = S.view !== 'cal';
   $('listView').hidden = S.view !== 'list';
   $('proxView').hidden = S.view !== 'prox';
   $('nav').hidden = S.view === 'prox';
 
-  const sel = $('unidade'); sel.innerHTML = opcoesUn(null, true);
   if (S.filtro !== 'all' && !U(S.filtro)) S.filtro = 'all';
-  sel.value = S.filtro;
+  setOpts($('unidade'), opcoesUn(null, true)); $('unidade').value = S.filtro;
+  setOpts($('divisao'), '<option value="">Todas as divisões</option>' + S.divs.map(d => `<option value="${d.id}">${esc(d.sigla)}${d.nome ? ' · ' + esc(d.nome) : ''}</option>`).join(''));
+  if (S.divisao && !DV(S.divisao)) S.divisao = '';
+  $('divisao').value = S.divisao; $('divisao').hidden = !S.divs.length;
+  $('abaixoL').hidden = S.filtro === 'all' || !filhos(S.filtro).length;
+  $('abaixo').checked = S.abaixo;
   const pt = $('podeTag');
   if (!S.me) pt.hidden = true;
   else { pt.hidden = false; const p = S.filtro === 'all' ? editaveis().length > 0 : pode(S.filtro); pt.className = 'tag' + (p ? ' ok' : ''); pt.innerHTML = p ? ic('check_circle') + ' Você pode editar' : ic('visibility') + ' Somente leitura'; }
-  $('novo').hidden = !S.me || !editaveis().length;
+  $('novo').hidden = !S.me || !editaveis().length || !agenda;
   $('mes').textContent = MESES[S.mes] + ' de ' + S.ano;
   const tiposLeg = [...S.tipos, { id: '_', nome: 'Sem tipo', cor: '#6b7280' }].filter(t => t.id !== '_' || S.ev.some(e => !e.tipo));
   $('legend').innerHTML = tiposLeg.map(t => `<button data-t="${t.id}" aria-pressed="${!S.off.includes(t.id)}"><span class="sw" style="background:${esc(t.cor)}"></span>${esc(t.nome)}</button>`).join('');
@@ -364,23 +518,40 @@ function render() {
   st.className = 'status' + (S.erro ? ' err' : '');
   st.innerHTML = S.erro ? `${esc(S.erro)} <button class="btn" id="tentar" style="margin-left:8px">Tentar de novo</button>` : 'Carregando…';
 
-  if (S.view === 'cal') cal(); else if (S.view === 'list') lista(); else if (S.view === 'prox') proximas(); else admin();
+  if (agenda) orientacoes();
+  if (S.view === 'cal') cal(); else if (S.view === 'list') lista(); else if (S.view === 'prox') proximas(); else if (S.view === 'marcos') marcos(); else admin();
   if ($('dia').open) detalhe();
 }
 
+function orientacoes() {
+  const m = S.mes + 1, set = conjuntoVisivel();
+  const l = S.ori.filter(o => o.ano === S.ano && o.mi <= m && m <= o.mf && unOk(o.un, set));
+  const box = $('orient');
+  box.hidden = S.view === 'prox' || !l.length;
+  $('orientT').textContent = `Orientações de ${MESES[S.mes]} (${l.length})`;
+  $('orientL').innerHTML = l.map(o => `<li>${esc(o.texto)}${o.un ? ` <small>· ${esc(unNome(o.un))}</small>` : ''}</li>`).join('');
+  box.open = S.orientAberto;
+}
+
+function chipHora(e) { return e.hs === 'definido' ? hh(e.ini) + ' ' : ''; }
+
 function cal() {
-  const por = {}; visiveis().forEach(e => (por[e.data] ??= []).push(e));
+  const evs = visiveis(), por = {};
   const p = new Date(S.ano, S.mes, 1), ini = new Date(p); ini.setDate(1 - p.getDay());
+  const gIni = key(ini), gFim = addDias(gIni, 41);
+  for (const e of evs) for (let k = e.data < gIni ? gIni : e.data; k <= fimDe(e) && k <= gFim; k = addDias(k, 1)) (por[k] ??= []).push(e);
   const hoje = hojeK();
   let h = DIAS.map(d => `<div class="wd">${d.slice(0, 3)}</div>`).join('');
   for (let i = 0; i < 42; i++) {
     const d = new Date(ini); d.setDate(ini.getDate() + i);
     if (i === 35 && d.getMonth() !== S.mes) break;
-    const k = key(d), l = por[k] || [];
-    const cls = ['day', d.getMonth() !== S.mes ? 'out' : '', k === hoje ? 'today' : ''].join(' ');
-    h += `<button class="${cls}" data-d="${k}" aria-label="${d.getDate()} de ${MESES[d.getMonth()]}, ${l.length} atividades">
-      <span class="num">${d.getDate()}</span>
-      ${l.slice(0, 3).map(e => `<span class="chip" style="background:${esc(T(e.tipo).cor)}">${hh(e.ini)} ${esc(e.titulo)}</span>`).join('')}
+    const k = key(d), l = por[k] || [], ms = marcosDia(k), faixas = ms.filter(m => m.cat !== 'comemorativa'), estrela = ms.some(m => m.cat === 'comemorativa');
+    const cls = ['day', d.getMonth() !== S.mes ? 'out' : '', k === hoje ? 'today' : '', faixas.length ? 'marc' : ''].join(' ');
+    const nomes = ms.map(m => m.t).join('; ');
+    h += `<button class="${cls}" data-d="${k}" ${faixas.length ? `style="--pc:${esc(faixas[0].cor)}"` : ''} aria-label="${d.getDate()} de ${MESES[d.getMonth()]}, ${l.length} atividades${nomes ? '. ' + esc(nomes) : ''}">
+      <span class="numrow"><span class="num">${d.getDate()}</span>${estrela ? `<span class="star" title="${esc(ms.filter(m => m.cat === 'comemorativa').map(m => m.t).join('; '))}">${ic('star')}</span>` : ''}</span>
+      ${faixas.slice(0, 2).map(m => `<span class="faixa" style="background:${esc(m.cor)};color:${txt(m.cor)}">${(m.ini === k || d.getDay() === 0 || i === 0) ? esc(m.t) : '&nbsp;'}</span>`).join('')}
+      ${l.slice(0, 3).map(e => `<span class="chip" style="background:${esc(T(e.tipo).cor)}">${chipHora(e)}${esc(e.titulo)}</span>`).join('')}
       ${l.length > 3 ? `<span class="more">+${l.length - 3} mais</span>` : ''}
       <span class="dots">${l.map(e => `<i style="background:${esc(T(e.tipo).cor)}"></i>`).join('')}</span>
     </button>`;
@@ -390,35 +561,45 @@ function cal() {
 
 function listaMes() {
   const q = S.busca.trim().toLowerCase();
-  return visiveis().filter(e => { const d = parse(e.data); return d.getFullYear() === S.ano && d.getMonth() === S.mes; })
-    .filter(e => !q || [e.titulo, e.local, e.resp, e.desc, T(e.tipo).nome, U(e.un)?.nome].join(' ').toLowerCase().includes(q));
+  const mi = key(new Date(S.ano, S.mes, 1)), mf = key(new Date(S.ano, S.mes + 1, 0));
+  return visiveis().filter(e => e.data <= mf && fimDe(e) >= mi)
+    .filter(e => !q || [e.titulo, e.local, e.resp, e.desc, e.real, T(e.tipo).nome, U(e.un)?.nome, ...e.divs.map(i => DV(i)?.sigla)].join(' ').toLowerCase().includes(q));
 }
+const dataLista = e => { const mi = key(new Date(S.ano, S.mes, 1)); return e.data < mi ? mi : e.data; };
 
 function lista() {
-  const l = listaMes(), hoje = hojeK();
-  let ult = '', h = '';
-  l.forEach(e => {
-    const d = parse(e.data), t = T(e.tipo);
-    if (e.data !== ult) { ult = e.data; h += `<tr class="sep" data-d="${e.data}"><td colspan="8">${DIAS[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]}${e.data === hoje ? ' (hoje)' : ''}</td></tr>`; }
-    h += `<tr class="${e.data < hoje ? 'past' : ''}" data-d="${e.data}" style="--c:${esc(t.cor)}"><td data-l="Data">${pad(d.getDate())}/${pad(d.getMonth() + 1)}</td><td data-l="Dia">${DIAS[d.getDay()]}</td><td data-l="Horário"><b>${horario(e)}</b></td><td data-l="Atividade">${esc(e.titulo)}</td><td class="tipo" data-l="Tipo"><span><span class="sw" style="background:${esc(t.cor)}"></span>${esc(t.nome)}</span></td><td data-l="Célula">${esc(U(e.un)?.nome)}</td><td data-l="Local">${esc(e.local)}</td><td data-l="Responsável">${esc(e.resp)}</td></tr>`;
-  });
+  const l = listaMes().map(e => ({ e, k: dataLista(e) })).sort((a, b) => a.k.localeCompare(b.k) || cmp(a.e, b.e));
+  const mi = key(new Date(S.ano, S.mes, 1)), mf = key(new Date(S.ano, S.mes + 1, 0)), hoje = hojeK();
+  const diasMarcos = [];
+  for (let k = mi; k <= mf; k = addDias(k, 1)) if (marcosDia(k).some(m => m.cat === 'feriado')) diasMarcos.push(k);
+  const dias = [...new Set([...l.map(x => x.k), ...diasMarcos])].sort();
+  let h = '';
+  for (const k of dias) {
+    const d = parse(k), ms = marcosDia(k);
+    h += `<tr class="sep" data-d="${k}"><td colspan="8">${DIAS[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]}${k === hoje ? ' (hoje)' : ''}${ms.map(m => ` <span class="mk" style="background:${esc(m.cor)};color:${txt(m.cor)}">${esc(m.t)}</span>`).join('')}</td></tr>`;
+    for (const { e } of l.filter(x => x.k === k)) {
+      const t = T(e.tipo);
+      h += `<tr class="${fimDe(e) < hoje ? 'past' : ''}" data-d="${k}" style="--c:${esc(t.cor)}"><td data-l="Data">${e.ate ? fmtCurto(e.data) + ' a ' + fmtCurto(e.ate) : fmtCurto(e.data)}</td><td data-l="Dia">${DIAS[parse(e.data).getDay()]}</td><td data-l="Horário"><b>${horario(e)}</b></td><td data-l="Atividade">${esc(e.titulo)}${e.divs.map(i => DV(i) ? ` <span class="dvtag" style="background:${esc(DV(i).cor)};color:${txt(DV(i).cor)}">${esc(DV(i).sigla)}</span>` : '').join('')}</td><td class="tipo" data-l="Tipo"><span><span class="sw" style="background:${esc(t.cor)}"></span>${esc(t.nome)}</span></td><td data-l="Calendário">${esc(U(e.un)?.nome)}</td><td data-l="Local">${esc(e.local)}${e.modal ? ` <small>(${MODAL[e.modal]})</small>` : ''}</td><td data-l="Responsável">${esc(e.resp)}</td></tr>`;
+    }
+  }
   $('linhas').innerHTML = h || '<tr><td colspan="8">Nenhuma atividade encontrada neste mês.</td></tr>';
 }
 
 function cartao(e, tag) {
   const t = T(e.tipo);
-  return `<${tag} class="ev" ${tag === 'button' ? `data-d="${e.data}"` : ''} style="border-color:${esc(t.cor)}">
-    <time>${e.ini}${e.fim ? `<small>até ${e.fim}</small>` : ''}</time>
-    <div class="info"><b>${esc(e.titulo)}</b><span class="tp" style="background:${esc(t.cor)}">${esc(t.nome)}</span>
-    <div class="meta"><span class="mi">${ic('church')}${esc(U(e.un)?.nome)}</span><span class="mi">${ic('location_on')}${esc(e.local) || 'Local a definir'}</span><span class="mi">${ic('person')}${esc(e.resp) || 'A definir'}</span></div>
+  const tempo = e.hs === 'definido' ? `<time>${e.ini}${e.fim ? `<small>até ${e.fim}</small>` : ''}</time>` : `<time class="all">${e.hs === 'dia_inteiro' ? 'Dia<br>inteiro' : 'A<br>definir'}</time>`;
+  return `<${tag} class="ev" ${tag === 'button' ? `data-d="${e.data < hojeK() ? hojeK() : e.data}"` : ''} style="border-color:${esc(t.cor)}">
+    ${tempo}
+    <div class="info"><b>${esc(e.titulo)}</b><span class="tp" style="background:${esc(t.cor)};color:${txt(t.cor)}">${esc(t.nome)}</span>${e.divs.map(i => DV(i) ? `<span class="tp dv" style="background:${esc(DV(i).cor)};color:${txt(DV(i).cor)}">${esc(DV(i).sigla)}</span>` : '').join('')}
+    <div class="meta">${e.ate ? `<span class="mi">${ic('date_range')}${fmtCurto(e.data)} a ${fmtCurto(e.ate)}</span>` : ''}<span class="mi">${ic('church')}${esc(U(e.un)?.nome)}</span><span class="mi">${ic('location_on')}${esc(e.local) || 'Local a definir'}${e.modal ? ` · ${MODAL[e.modal]}` : ''}</span><span class="mi">${ic('person')}${esc(e.resp) || 'A definir'}</span>${e.real ? `<span class="mi">${ic('groups')}${esc(e.real)}</span>` : ''}</div>
     ${e.desc ? `<div class="desc">${esc(e.desc)}</div>` : ''}</div>`;
 }
 
 function proximas() {
   const hoje = hojeK(), fim = addDias(hoje, 60);
-  const l = visiveis().filter(e => e.data >= hoje && e.data <= fim);
-  const por = {}; l.forEach(e => (por[e.data] ??= []).push(e));
-  $('prox').innerHTML = Object.keys(por).map(k => {
+  const l = visiveis().filter(e => fimDe(e) >= hoje && e.data <= fim);
+  const por = {}; l.forEach(e => (por[e.data < hoje ? hoje : e.data] ??= []).push(e));
+  $('prox').innerHTML = Object.keys(por).sort().map(k => {
     const d = parse(k);
     return `<div class="pday"><h3>${DIAS[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]}${k === hoje ? ' (hoje)' : ''}</h3>${por[k].map(e => cartao(e, 'button') + '</button>').join('')}</div>`;
   }).join('') || '<p class="empty">Nenhuma atividade nos próximos 60 dias.</p>';
@@ -435,9 +616,10 @@ function abrirDia(k) {
 }
 
 function detalhe() {
-  const l = visiveis().filter(e => e.data === S.sel), d = parse(S.sel);
+  const l = visiveis().filter(e => cobre(e, S.sel)), d = parse(S.sel);
   $('diaT').textContent = `${DIAS[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]}${S.sel === hojeK() ? ' (hoje)' : ''}`;
   $('novoDia').hidden = !S.me || !editaveis().length;
+  $('marcosDia').innerHTML = marcosDia(S.sel).map(m => `<div class="banner" style="border-color:${esc(m.cor)}">${ic(m.cat === 'comemorativa' ? 'star' : m.cat === 'feriado' ? 'celebration' : 'date_range')}<div><b>${esc(m.t)}</b><small>${CAT_NOME[m.cat]}</small></div></div>`).join('');
   $('detail').innerHTML = l.length ? l.map(e => cartao(e, 'div') + `<div class="tools">
       <button data-share="${e.id}">${ic('share')} Compartilhar</button>
       <button data-ics="${e.id}">${ic('event_available')} Adicionar ao meu calendário</button>
@@ -445,50 +627,138 @@ function detalhe() {
     </div></div>`).join('') : '<p class="empty">Nenhuma atividade neste dia.</p>';
 }
 
+/* ---------------- marcos: períodos, datas anuais, orientações ---------------- */
+function marcos() {
+  $('mAno').textContent = S.ano;
+  const opts = (isAdm() ? '<option value="">Todos os calendários</option>' : '') + opcoesUn(editaveis(), false);
+  for (const id of ['pUn', 'cUn', 'oUn']) setOpts($(id), opts);
+  setOpts($('cMes'), MESES.map((m, i) => `<option value="${i + 1}">${m}</option>`).join(''));
+  setOpts($('oMi'), MESES.map((m, i) => `<option value="${i + 1}">${m}</option>`).join(''));
+  setOpts($('oMf'), MESES.map((m, i) => `<option value="${i + 1}">${m}</option>`).join(''));
+  const a = S.ano + '-01-01', b = S.ano + '-12-31';
+  const btns = (pode_, tag, id) => pode_ ? `<span class="rowbtns"><button class="btn" data-${tag}-ed="${id}" aria-label="Editar">${ic('edit')}</button><button class="btn bad" data-${tag}-del="${id}" aria-label="Excluir">${ic('delete')}</button></span>` : '';
+  const per = S.periodos.filter(p => p.ini <= b && p.fim >= a).sort((x, y) => x.ini.localeCompare(y.ini));
+  $('mPer').innerHTML = per.map(p => `<div class="mrow"><span class="sw" style="background:${esc(p.cor)}"></span><div class="mtxt"><b>${esc(p.titulo)}</b><small>${p.ini === p.fim ? fmtBR(p.ini) : fmtBR(p.ini) + ' a ' + fmtBR(p.fim)} · ${CAT_NOME[p.cat]} · ${esc(unNome(p.un))}</small></div>${btns(podeMarco(p.un), 'p', p.id)}</div>`).join('') || '<p class="empty">Nenhum período neste ano.</p>';
+  const com = [...S.com].sort((x, y) => x.mes - y.mes || x.dia - y.dia);
+  $('mCom').innerHTML = com.map(c => `<div class="mrow"><span class="sw" style="background:${c.cat === 'feriado' ? '#ffe600' : '#7c4dff'}"></span><div class="mtxt"><b>${esc(c.titulo)}</b><small>${pad(c.dia)}/${pad(c.mes)} · ${c.cat === 'feriado' ? 'Feriado fixo' : 'Data comemorativa'} · ${esc(unNome(c.un))}</small></div>${btns(podeMarco(c.un), 'c', c.id)}</div>`).join('') || '<p class="empty">Nenhuma data anual cadastrada.</p>';
+  const ori = S.ori.filter(o => o.ano === S.ano).sort((x, y) => x.mi - y.mi);
+  $('mOri').innerHTML = ori.map(o => `<div class="mrow"><span class="sw" style="background:var(--acc)"></span><div class="mtxt"><b>${esc(o.texto)}</b><small>${o.mi === o.mf ? MES3[o.mi - 1] : MES3[o.mi - 1] + ' a ' + MES3[o.mf - 1]} · ${esc(unNome(o.un))}</small></div>${btns(podeMarco(o.un), 'o', o.id)}</div>`).join('') || '<p class="empty">Nenhuma orientação neste ano.</p>';
+}
+
+function limparMarco(f, id, ok, rot) {
+  $(f).reset(); $(id).value = ''; $(ok).textContent = rot; $(id === 'pId' ? 'pCancel' : id === 'cId' ? 'cCancel' : 'oCancel').hidden = true;
+}
+async function salvarMarco(tipo, e) {
+  e.preventDefault();
+  const sub = e.submitter; if (sub) sub.disabled = true;
+  try {
+    if (tipo === 'p') {
+      const p = { un: $('pUn').value || null, titulo: $('pTitulo').value.trim(), cat: $('pCat').value, ini: $('pIni').value, fim: $('pFim').value, cor: $('pCor').value };
+      if (p.fim < p.ini) throw new Error('A data final precisa ser depois da inicial.');
+      if (!isAdm() && !p.un) throw new Error('Escolha um calendário.');
+      if ($('pId').value) await api.updPeriodo($('pId').value, p); else await api.addPeriodo(p);
+      limparMarco('fPer', 'pId', 'pOk', 'Adicionar período');
+    } else if (tipo === 'c') {
+      const c = { un: $('cUn').value || null, mes: +$('cMes').value, dia: +$('cDia').value, titulo: $('cTitulo').value.trim(), cat: $('cCat').value };
+      if (!isAdm() && !c.un) throw new Error('Escolha um calendário.');
+      if ($('cId').value) await api.updCom($('cId').value, c); else await api.addCom(c);
+      limparMarco('fCom', 'cId', 'cOk', 'Adicionar data');
+    } else {
+      const o = { un: $('oUn').value || null, texto: $('oTexto').value.trim(), ano: S.ano, mi: +$('oMi').value, mf: +$('oMf').value };
+      if (o.mf < o.mi) throw new Error('O mês final precisa ser depois do inicial.');
+      if (!isAdm() && !o.un) throw new Error('Escolha um calendário.');
+      if ($('oId').value) await api.updOri($('oId').value, o); else await api.addOri(o);
+      limparMarco('fOri', 'oId', 'oOk', 'Adicionar orientação');
+    }
+    toast('Salvo.'); await carregar();
+  } catch (x) { toast(msgErro(x), true); }
+  if (sub) sub.disabled = false;
+}
+function editarMarco(tipo, id) {
+  if (tipo === 'p') {
+    const p = S.periodos.find(x => x.id === id); if (!p) return;
+    $('pId').value = id; $('pTitulo').value = p.titulo; $('pCat').value = p.cat; $('pIni').value = p.ini; $('pFim').value = p.fim; $('pCor').value = p.cor; $('pUn').value = p.un || '';
+    $('pOk').textContent = 'Salvar alterações'; $('pCancel').hidden = false; $('fPer').scrollIntoView({ block: 'center' }); $('pTitulo').focus();
+  } else if (tipo === 'c') {
+    const c = S.com.find(x => x.id === id); if (!c) return;
+    $('cId').value = id; $('cTitulo').value = c.titulo; $('cDia').value = c.dia; $('cMes').value = c.mes; $('cCat').value = c.cat; $('cUn').value = c.un || '';
+    $('cOk').textContent = 'Salvar alterações'; $('cCancel').hidden = false; $('fCom').scrollIntoView({ block: 'center' }); $('cTitulo').focus();
+  } else {
+    const o = S.ori.find(x => x.id === id); if (!o) return;
+    $('oId').value = id; $('oTexto').value = o.texto; $('oMi').value = o.mi; $('oMf').value = o.mf; $('oUn').value = o.un || '';
+    $('oOk').textContent = 'Salvar alterações'; $('oCancel').hidden = false; $('fOri').scrollIntoView({ block: 'center' }); $('oTexto').focus();
+  }
+}
+async function apagarMarco(tipo, id) {
+  if ((await ask('Excluir', 'Excluir este item? Não dá para desfazer.', [{ t: 'Excluir', cls: 'bad' }, { t: 'Cancelar' }])) !== 0) return;
+  try { await (tipo === 'p' ? api.delPeriodo(id) : tipo === 'c' ? api.delCom(id) : api.delOri(id)); toast('Excluído.'); await carregar(); }
+  catch (e) { toast(msgErro(e), true); }
+}
+
 /* ---------------- administração ---------------- */
 async function admin() {
-  const tabs = [['pessoas', ic('group') + ' Pessoas e permissões'], ['cals', ic('church') + ' Calendários'], ['tipos', ic('palette') + ' Tipos de atividade']];
+  const tabs = [['pessoas', ic('group') + ' Pessoas e permissões'], ['estrutura', ic('account_tree') + ' Estrutura'], ['tipos', ic('palette') + ' Tipos e divisões']];
   $('admTabs').innerHTML = tabs.map(([k, n]) => `<button role="tab" data-tab="${k}" aria-selected="${S.admTab === k}">${n}</button>`).join('');
   const B = $('admBody');
+  const ativo = document.activeElement;
+  if (!S.forcaAdm && ativo && B.contains(ativo) && ativo.matches('input,select,textarea')) return; // não apaga o que está sendo digitado
+  S.forcaAdm = false;
+  const nivOpts = sel => '<option value="">— sem nível —</option>' + S.niveis.map(n => `<option value="${n.id}" ${n.id === sel ? 'selected' : ''}>${esc(n.nome)}</option>`).join('');
+  const paiOpts = (sel, excluir) => '<option value="">— topo (sem unidade acima) —</option>' + arvore().filter(({ u }) => !excluir.includes(u.id)).map(({ u, prof }) => `<option value="${u.id}" ${u.id === sel ? 'selected' : ''}>${'   '.repeat(prof)}${prof ? '↳ ' : ''}${esc(u.nome)}</option>`).join('');
   if (S.admTab === 'pessoas') {
     if (!S.membrosOk) { B.innerHTML = '<p class="empty">Carregando…</p>'; try { S.membros = await api.membros(); S.membrosOk = true; } catch (e) { B.innerHTML = `<p class="erro">${esc(msgErro(e))}</p>`; return; } if (S.view !== 'perm' || S.admTab !== 'pessoas') return; }
-    const g = S.un.find(u => u.tipo === 'geral'), ds = S.un.filter(u => u.tipo === 'distrito');
-    B.innerHTML = `<p class="hint">Marcar um distrito inteiro dá acesso a ele e a todas as células dele. ${DEMO ? '' : 'A pessoa precisa criar a conta no app usando o <b>mesmo e-mail</b> cadastrado aqui.'}</p>
+    const arv = arvore();
+    B.innerHTML = `<p class="hint" style="display:block">Marcar uma unidade dá acesso a ela e a tudo que está abaixo dela. ${DEMO ? '' : 'A pessoa precisa criar a conta no app usando o <b>mesmo e-mail</b> cadastrado aqui.'}</p>
     <div class="cards">${S.membros.map(m => {
       const eleMesmo = m.email === S.sessao?.email;
-      const ck = (un, cls, dis) => `<label class="ck ${cls}"><input type="checkbox" data-pm="${esc(m.email)}" data-un="${un.id}" ${m.perms.includes(un.id) || dis ? 'checked' : ''} ${dis ? 'disabled' : ''}><span>${esc(un.nome)}${un.tipo === 'distrito' ? ' (distrito inteiro)' : ''}</span></label>`;
+      const ck = ({ u, prof }) => {
+        const herdado = ancestrais(u.id).slice(1).some(a => m.perms.includes(a));
+        return `<label class="ck" style="padding-left:${prof * 22}px"><input type="checkbox" data-pm="${esc(m.email)}" data-un="${u.id}" ${m.perms.includes(u.id) || herdado ? 'checked' : ''} ${herdado ? 'disabled' : ''}><span>${esc(u.nome)}${nomeNivel(u) ? ` <small>${esc(nomeNivel(u))}</small>` : ''}</span></label>`;
+      };
       return `<div class="card"><div class="top"><div><b>${esc(m.nome)}</b><div class="hint" style="margin:0">${esc(m.email)}</div></div>
         ${eleMesmo ? '<span class="tag">Você</span>' : `<button class="rm" data-rm="${esc(m.email)}">Remover</button>`}</div>
-        <div class="dist"><label class="ck dis">Função:&nbsp;<select data-papel="${esc(m.email)}" ${eleMesmo ? 'disabled' : ''}><option value="editor" ${m.papel === 'editor' ? 'selected' : ''}>Editor</option><option value="admin" ${m.papel === 'admin' ? 'selected' : ''}>Administrador</option></select></label></div>
-        ${m.papel === 'admin' ? '<p class="hint" style="margin-top:10px">Administrador edita todos os calendários.</p>' :
-          (g ? `<div class="dist">${ck(g, 'dis', false)}</div>` : '') + ds.map(d => `<div class="dist">${ck(d, 'dis', false)}${S.un.filter(c => c.pai === d.id).map(c => ck(c, 'cel', m.perms.includes(d.id))).join('')}</div>`).join('')}
+        <div class="dist"><label class="ck dis">Função:&nbsp;<select data-papel="${esc(m.email)}" ${eleMesmo ? 'disabled' : ''}><option value="editor" ${m.papel === 'editor' ? 'selected' : ''}>Editor</option><option value="admin" ${m.papel === 'admin' ? 'selected' : ''}>Administrador</option>${m.papel === 'dev' ? '<option value="dev" selected>Manutenção</option>' : ''}</select></label></div>
+        ${m.papel !== 'editor' ? '<p class="hint" style="margin-top:10px;display:block">Edita todos os calendários.</p>' : `<div class="dist">${arv.map(ck).join('') || '<p class="empty">Crie unidades na aba Estrutura.</p>'}</div>`}
       </div>`;
     }).join('') || '<p class="empty">Nenhuma pessoa cadastrada.</p>'}</div>
     <h3>Adicionar pessoa</h3>
     <form class="row" id="fMembro"><input id="mNome" required placeholder="Nome" maxlength="80"><input id="mEmail" type="email" required placeholder="E-mail" maxlength="120"><button class="btn main">Adicionar</button></form>`;
-  } else if (S.admTab === 'cals') {
-    const g = S.un.find(u => u.tipo === 'geral'), ds = S.un.filter(u => u.tipo === 'distrito');
-    const linha = (u, ind) => `<div class="row" style="--ind:${ind}px"><input data-nome-un="${u.id}" value="${esc(u.nome)}" maxlength="80" aria-label="Nome"><button class="btn" data-ren-un="${u.id}">Salvar nome</button>${u.tipo === 'geral' ? '' : `<button class="btn bad" data-del-un="${u.id}">Excluir</button>`}</div>`;
-    B.innerHTML = `<div class="list">${g ? linha(g, 0) : ''}${ds.map(d => linha(d, 0) + S.un.filter(c => c.pai === d.id).map(c => linha(c, 32)).join('')).join('')}</div>
-    <h3>Novo distrito</h3>
-    <form class="row" id="fDist"><input id="novoDist" required maxlength="80" placeholder="Nome do novo distrito"><button class="btn">Criar distrito</button></form>
-    <h3>Nova célula</h3>
-    <form class="row" id="fCel"><input id="novaCel" required maxlength="80" placeholder="Nome da nova célula"><select id="celPai" aria-label="Distrito da célula">${ds.map(d => `<option value="${d.id}">${esc(d.nome)}</option>`).join('')}</select><button class="btn" ${ds.length ? '' : 'disabled'}>Criar célula</button></form>`;
+  } else if (S.admTab === 'estrutura') {
+    B.innerHTML = `<h3 style="margin-top:0">Níveis</h3>
+    <p class="hint" style="display:block">São só os nomes dos degraus da hierarquia (ex.: Sede, Distrito, Bloco). Cada unidade escolhe um nível.</p>
+    <div class="list">${S.niveis.map(n => `<div class="row"><input data-nome-nv="${n.id}" value="${esc(n.nome)}" maxlength="60" aria-label="Nome do nível"><button class="btn" data-sv-nv="${n.id}">Salvar</button><button class="btn bad" data-del-nv="${n.id}">Excluir</button></div>`).join('') || '<p class="empty">Nenhum nível.</p>'}</div>
+    <form class="row" id="fNivN" style="margin-top:10px"><input id="novoNivel" required maxlength="60" placeholder="Novo nível (ex.: Regional)"><button class="btn">Criar nível</button></form>
+    <h3>Calendários (unidades)</h3>
+    <p class="hint" style="display:block">Quem está embaixo enxerga também as atividades das unidades acima. Mude a coluna "dentro de" para reorganizar.</p>
+    <div class="list">${arvore().map(({ u, prof }) => `<div class="unitrow" style="--ind:${prof * 20}px"><input data-nome-un="${u.id}" value="${esc(u.nome)}" maxlength="80" aria-label="Nome"><select data-niv-un="${u.id}" aria-label="Nível">${nivOpts(u.nivel)}</select><select data-pai-un="${u.id}" aria-label="Dentro de">${paiOpts(u.pai, [u.id, ...descendentes(u.id)])}</select><span class="rowbtns"><button class="btn" data-sv-un="${u.id}">Salvar</button><button class="btn bad" data-del-un="${u.id}">Excluir</button></span></div>`).join('') || '<p class="empty">Nenhuma unidade ainda.</p>'}</div>
+    <h3>Nova unidade</h3>
+    <form class="row" id="fUnN"><input id="novaUn" required maxlength="80" placeholder="Nome (ex.: Distrito Olinda)"><select id="nUnNivel" aria-label="Nível">${nivOpts('')}</select><select id="nUnPai" aria-label="Dentro de">${paiOpts('', [])}</select><button class="btn main">Criar unidade</button></form>`;
   } else {
-    B.innerHTML = `<p class="hint">Cada tipo tem uma cor. As atividades aparecem no calendário com essa cor.</p>
+    B.innerHTML = `<h3 style="margin-top:0">Tipos de atividade</h3>
+    <p class="hint" style="display:block">Cada tipo tem uma cor. As atividades aparecem no calendário com essa cor.</p>
     <div class="list">${S.tipos.map(t => `<div class="row"><input type="color" data-cor="${t.id}" value="${esc(t.cor)}" aria-label="Cor"><input data-nome-tp="${t.id}" value="${esc(t.nome)}" maxlength="40" aria-label="Nome"><button class="btn" data-sv-tp="${t.id}">Salvar</button><button class="btn bad" data-del-tp="${t.id}">Excluir</button></div>`).join('')}</div>
-    <h3>Novo tipo</h3>
-    <form class="row" id="fTipoN"><input type="color" id="tCor" value="#1f5fbf" aria-label="Cor"><input id="tNome" required maxlength="40" placeholder="Nome do tipo"><button class="btn main">Criar tipo</button></form>`;
+    <form class="row" id="fTipoN" style="margin-top:10px"><input type="color" id="tCor" value="#1f5fbf" aria-label="Cor"><input id="tNome" required maxlength="40" placeholder="Novo tipo"><button class="btn main">Criar tipo</button></form>
+    <h3>Divisões</h3>
+    <p class="hint" style="display:block">Etiquetas de público (ex.: DF, JS). Uma atividade pode ter várias; sem nenhuma, vale para todos.</p>
+    <div class="list">${S.divs.map(d => `<div class="row"><input type="color" data-cor-dv="${d.id}" value="${esc(d.cor)}" aria-label="Cor"><input data-sigla-dv="${d.id}" value="${esc(d.sigla)}" maxlength="12" style="flex:0 1 110px" aria-label="Sigla"><input data-nome-dv="${d.id}" value="${esc(d.nome)}" maxlength="60" placeholder="Nome completo (opcional)" aria-label="Nome"><button class="btn" data-sv-dv="${d.id}">Salvar</button><button class="btn bad" data-del-dv="${d.id}">Excluir</button></div>`).join('') || '<p class="empty">Nenhuma divisão ainda.</p>'}</div>
+    <form class="row" id="fDivN" style="margin-top:10px"><input type="color" id="dCor" value="#6b7280" aria-label="Cor"><input id="dSigla" required maxlength="12" placeholder="Sigla (ex.: JS)" style="flex:0 1 130px"><input id="dNome" maxlength="60" placeholder="Nome completo (opcional)"><button class="btn main">Criar divisão</button></form>`;
   }
 }
 
 /* Executa uma ação de administração e recarrega */
 async function acao(fn, okMsg, { membros = false, base = true } = {}) {
-  try { await fn(); if (okMsg) toast(okMsg); if (membros) S.membrosOk = false; if (base) await carregar({ base: true }); else render(); }
+  try { await fn(); if (okMsg) toast(okMsg); if (membros) S.membrosOk = false; S.forcaAdm = true; if (base) await carregar({ base: true }); else render(); }
   catch (e) { toast(msgErro(e), true); }
 }
 
 /* ---------------- formulário de atividade ---------------- */
+function atualizaHs() { $('fHoras').hidden = $('fHs').value !== 'definido'; }
+function atualizaRep() {
+  const v = $('fRep').value;
+  setOpts($('fRep'), opcoesRep($('fData').value));
+  if ([...$('fRep').options].some(o => o.value === v)) $('fRep').value = v; else $('fRep').value = '';
+  $('repAteL').hidden = !$('fRep').value;
+}
 function abrirForm({ ev, data } = {}) {
   const ed = editaveis(); if (!ed.length) return;
   S.form = ev ? { id: ev.id, serie: ev.serie, dataOrig: ev.data } : null;
@@ -497,18 +767,26 @@ function abrirForm({ ev, data } = {}) {
   $('formT').textContent = ev ? 'Editar atividade' : 'Nova atividade';
   $('fUn').innerHTML = opcoesUn(ed, false);
   $('fTipo').innerHTML = S.tipos.map(t => `<option value="${t.id}">${esc(t.nome)}</option>`).join('') + '<option value="">Sem tipo</option>';
+  $('fDivsBox').hidden = !S.divs.length;
+  $('fDivs').innerHTML = S.divs.map(d => `<label class="chk"><input type="checkbox" value="${d.id}"><span style="border-color:${esc(d.cor)}">${esc(d.sigla)}</span></label>`).join('');
+  const marca = ids => $('fDivs').querySelectorAll('input').forEach(i => { i.checked = ids.includes(i.value); });
   if (ev) {
     $('fTitulo').value = ev.titulo; $('fUn').value = ev.un; $('fTipo').value = ev.tipo || '';
-    $('fData').value = ev.data; $('fHora').value = ev.ini; $('fFim').value = ev.fim;
-    $('fLocal').value = ev.local; $('fResp').value = ev.resp; $('fDesc').value = ev.desc;
+    $('fData').value = ev.data; $('fAteData').value = ev.ate || ''; $('fHs').value = ev.hs;
+    $('fHora').value = ev.ini || '19:00'; $('fFim').value = ev.fim;
+    $('fLocal').value = ev.local; $('fResp').value = ev.resp; $('fDesc').value = ev.desc; $('fModal').value = ev.modal; $('fReal').value = ev.real;
+    marca(ev.divs);
   } else {
     if (S.filtro !== 'all' && pode(S.filtro)) $('fUn').value = S.filtro;
     $('fData').value = data || S.sel; $('fHora').value = '19:00';
-    $('fTipo').value = pref.ultimoTipo && S.tipos.some(t => t.id === pref.ultimoTipo) ? pref.ultimoTipo : (S.tipos[0]?.id || '');
+    $('fTipo').value = S.tipos.some(t => t.id === S.ultimoTipo) ? S.ultimoTipo : (S.tipos[0]?.id || '');
+    if (S.divisao) marca([S.divisao]);
   }
   $('repBox').hidden = !!ev;
+  $('fRep').dataset.sig = ''; atualizaRep(); $('fRep').value = '';
   $('repAteL').hidden = true;
   $('serieBox').hidden = !(ev && ev.serie);
+  atualizaHs();
   $('salvar').disabled = false;
   $('dlg').showModal();
   $('fTitulo').focus();
@@ -517,25 +795,31 @@ function abrirForm({ ev, data } = {}) {
 async function enviarForm(e) {
   e.preventDefault();
   const erro = m => { $('formErro').textContent = m; $('formErro').hidden = false; };
+  const hs = $('fHs').value;
   const n = {
-    un: $('fUn').value, tipo: $('fTipo').value || null, data: $('fData').value, ini: $('fHora').value, fim: $('fFim').value,
-    titulo: $('fTitulo').value.trim(), local: $('fLocal').value.trim(), resp: $('fResp').value.trim(), desc: $('fDesc').value.trim()
+    un: $('fUn').value, tipo: $('fTipo').value || null, data: $('fData').value, ate: $('fAteData').value || null, hs,
+    ini: hs === 'definido' ? $('fHora').value : null, fim: hs === 'definido' ? $('fFim').value : '',
+    titulo: $('fTitulo').value.trim(), local: $('fLocal').value.trim(), resp: $('fResp').value.trim(), desc: $('fDesc').value.trim(),
+    modal: $('fModal').value, real: $('fReal').value.trim(), divs: [...$('fDivs').querySelectorAll('input:checked')].map(i => i.value)
   };
   if (!n.titulo) return erro('Escreva o nome da atividade.');
   if (!pode(n.un)) return erro('Você não tem permissão neste calendário.');
-  if (n.fim && n.fim <= n.ini) return erro('O horário de fim precisa ser depois do início.');
+  if (n.ate && n.ate < n.data) return erro('A data em que termina precisa ser depois da data de início.');
+  if (n.ate === n.data) n.ate = null;
+  if (hs === 'definido' && !n.ini) return erro('Informe o horário de início (ou escolha "Dia inteiro").');
+  if (n.fim && n.ini && !n.ate && n.fim <= n.ini) return erro('O horário de fim precisa ser depois do início.');
   $('salvar').disabled = true; $('formErro').hidden = true;
   try {
     if (S.form) {
       const { id, serie, dataOrig } = S.form;
       await api.atualizar(id, n);
       if (serie && $('fSerie').checked) {
-        const { data, ...resto } = n;
+        const { data, ate, ...resto } = n;
         await api.atualizarSerie(serie, dataOrig, resto);
       }
       toast('Atividade atualizada.');
     } else {
-      const rep = $('fRep').value;
+      const rep = $('fRep').value, dur = n.ate ? difDias(n.data, n.ate) : 0;
       let datas = [n.data], serie = null;
       if (rep) {
         const ate = $('fAte').value;
@@ -543,9 +827,9 @@ async function enviarForm(e) {
         datas = gerarDatas(n.data, rep, ate);
         if (datas.length > 1) serie = uid();
       }
-      await api.inserir(datas.map(d => ({ ...n, id: uid(), data: d, serie })));
+      await api.inserir(datas.map(d => ({ ...n, id: uid(), data: d, ate: dur ? addDias(d, dur) : null, serie })));
       toast(datas.length > 1 ? `${datas.length} atividades criadas.` : 'Atividade criada.');
-      pref.ultimoTipo = n.tipo; store.set('agenda-pref', { ...pref, view: S.view, off: S.off, filtro: S.filtro });
+      S.ultimoTipo = n.tipo || ''; salvarPref();
     }
     $('dlg').close();
     const d = parse(n.data); S.sel = n.data; S.ano = d.getFullYear(); S.mes = d.getMonth();
@@ -570,9 +854,12 @@ async function excluir(id) {
 }
 
 /* ---------------- compartilhar / exportar ---------------- */
+function quando(e) {
+  const d = parse(e.data), h = e.hs === 'definido' ? horario(e) : e.hs === 'dia_inteiro' ? 'dia inteiro' : 'horário a definir';
+  return e.ate ? `${fmtBR(e.data)} a ${fmtBR(e.ate)} · ${h}` : `${DIAS[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]} · ${h}`;
+}
 function textoEv(e) {
-  const d = parse(e.data);
-  return `*${e.titulo}*\n📅 ${DIAS[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]} · ${horario(e)}\n📍 ${e.local || 'Local a definir'}\n👤 ${e.resp || 'A definir'}\n⛪ ${U(e.un)?.nome || ''}${e.desc ? '\n' + e.desc : ''}`;
+  return `*${e.titulo}*\n📅 ${quando(e)}\n📍 ${e.local || 'Local a definir'}${e.modal ? ' (' + MODAL[e.modal] + ')' : ''}\n👤 ${e.resp || 'A definir'}\n⛪ ${U(e.un)?.nome || ''}${e.desc ? '\n' + e.desc : ''}`;
 }
 function baixar(nome, conteudo, tipo) {
   const url = URL.createObjectURL(new Blob([conteudo], { type: tipo }));
@@ -581,17 +868,22 @@ function baixar(nome, conteudo, tipo) {
 }
 function ics(e) {
   const dt = (d, h) => d.replace(/-/g, '') + 'T' + h.replace(':', '') + '00';
-  const fim = e.fim || (() => { const [h, m] = e.ini.split(':').map(Number); return pad(Math.min(h + 1, 23)) + ':' + pad(m); })();
+  const dd = d => d.replace(/-/g, '');
   const t = s => String(s || '').replace(/[\\;,]/g, m => '\\' + m).replace(/\n/g, '\\n');
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Calendario de atividades//PT', 'BEGIN:VEVENT', 'UID:' + e.id + '@agenda',
-    'DTSTAMP:' + new Date().toISOString().replace(/[-:]|\.\d+/g, ''), 'DTSTART:' + dt(e.data, e.ini), 'DTEND:' + dt(e.data, fim),
+  let ini, fim;
+  if (e.hs === 'definido') {
+    const f = e.fim || (() => { const [h, m] = e.ini.split(':').map(Number); return pad(Math.min(h + 1, 23)) + ':' + pad(m); })();
+    ini = 'DTSTART:' + dt(e.data, e.ini); fim = 'DTEND:' + dt(fimDe(e), f);
+  } else { ini = 'DTSTART;VALUE=DATE:' + dd(e.data); fim = 'DTEND;VALUE=DATE:' + dd(addDias(fimDe(e), 1)); }
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Nittei//PT', 'BEGIN:VEVENT', 'UID:' + e.id + '@agenda',
+    'DTSTAMP:' + new Date().toISOString().replace(/[-:]|\.\d+/g, ''), ini, fim,
     'SUMMARY:' + t(e.titulo), 'LOCATION:' + t(e.local), 'DESCRIPTION:' + t([e.resp && 'Responsável: ' + e.resp, e.desc].filter(Boolean).join('\n')), 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
 }
 function csv() {
   const l = listaMes();
   const c = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-  const linhas = [['Data', 'Dia', 'Início', 'Fim', 'Atividade', 'Tipo', 'Célula / distrito', 'Local', 'Responsável', 'Observações'].map(c).join(';')]
-    .concat(l.map(e => [e.data.split('-').reverse().join('/'), DIAS[parse(e.data).getDay()], e.ini, e.fim, e.titulo, T(e.tipo).nome, U(e.un)?.nome, e.local, e.resp, e.desc].map(c).join(';')));
+  const linhas = [['Data', 'Data fim', 'Dia', 'Horário', 'Atividade', 'Tipo', 'Divisões', 'Modalidade', 'Calendário', 'Local', 'Responsável', 'Quem realiza', 'Observações'].map(c).join(';')]
+    .concat(l.map(e => [fmtBR(e.data), e.ate ? fmtBR(e.ate) : '', DIAS[parse(e.data).getDay()], horario(e), e.titulo, T(e.tipo).nome, e.divs.map(i => DV(i)?.sigla).filter(Boolean).join(' + '), MODAL[e.modal] || '', U(e.un)?.nome, e.local, e.resp, e.real, e.desc].map(c).join(';')));
   baixar(`atividades-${S.ano}-${pad(S.mes + 1)}.csv`, '﻿' + linhas.join('\r\n'), 'text/csv;charset=utf-8');
 }
 
@@ -600,7 +892,7 @@ function abrirLogin(modo = 'entrar') {
   const B = $('loginBody');
   if (DEMO) {
     $('loginT').textContent = 'Entrar (demonstração)';
-    B.innerHTML = `<p class="hint" style="margin:0">No app real cada pessoa entra com e-mail e senha. Aqui, escolha uma conta de exemplo.</p><div class="conta">${api.contasDemo().map(u => `<button data-demo="${esc(u.email)}"><b>${esc(u.nome)}</b><span>${esc(acesso(u))}</span></button>`).join('')}</div>`;
+    B.innerHTML = `<p class="hint" style="margin:0;display:block">No app real cada pessoa entra com e-mail e senha. Aqui, escolha uma conta de exemplo.</p><div class="conta">${api.contasDemo().map(u => `<button data-demo="${esc(u.email)}"><b>${esc(u.nome)}</b><span>${esc(acesso(u))}</span></button>`).join('')}</div>`;
     if (!$('login').open) $('login').showModal();
     return;
   }
@@ -614,7 +906,7 @@ function abrirLogin(modo = 'entrar') {
   } else {
     $('loginT').textContent = modo === 'criar' ? 'Criar conta' : 'Entrar';
     B.innerHTML = tabs + `<form id="fLogin" data-modo="${modo}">
-      ${modo === 'criar' ? '<p class="hint" style="margin:0">Use o mesmo e-mail que o administrador cadastrou para você.</p>' : ''}
+      ${modo === 'criar' ? '<p class="hint" style="margin:0;display:block">Use o mesmo e-mail que o administrador cadastrou para você.</p>' : ''}
       <label>E-mail<input id="lEmail" type="email" required autocomplete="email"></label>
       <label>Senha<input id="lSenha" type="password" required minlength="6" autocomplete="${modo === 'criar' ? 'new-password' : 'current-password'}"></label>
       <p class="erro" id="lErro" hidden></p><p class="ok-msg" id="lOk" hidden></p>
@@ -649,11 +941,16 @@ async function aposAuth() {
 
 /* ---------------- eventos ---------------- */
 function bind() {
-  $('views').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { S.view = b.dataset.v; salvarPref(); render(); window.scrollTo({ top: 0 }); } };
+  $('views').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { S.view = b.dataset.v; salvarPref(); if (['list', 'cal', 'prox', 'marcos'].includes(S.view)) carregar(); else render(); window.scrollTo({ top: 0 }); } };
   $('unidade').onchange = e => { S.filtro = e.target.value; salvarPref(); render(); };
+  $('divisao').onchange = e => { S.divisao = e.target.value; salvarPref(); render(); };
+  $('abaixo').onchange = e => { S.abaixo = e.target.checked; salvarPref(); render(); };
+  $('orient').addEventListener('toggle', e => { S.orientAberto = e.target.open; });
   const mudaMes = n => { const d = new Date(S.ano, S.mes + n, 1); S.ano = d.getFullYear(); S.mes = d.getMonth(); carregar(); };
   $('prev').onclick = () => mudaMes(-1);
   $('next').onclick = () => mudaMes(1);
+  $('aPrev').onclick = () => { S.ano--; carregar(); };
+  $('aNext').onclick = () => { S.ano++; carregar(); };
   $('hoje').onclick = () => { const t = new Date(); S.ano = t.getFullYear(); S.mes = t.getMonth(); carregar(); };
   $('legend').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; const k = b.dataset.t; S.off = S.off.includes(k) ? S.off.filter(x => x !== k) : [...S.off, k]; salvarPref(); render(); };
   $('grid').onclick = e => { const b = e.target.closest('[data-d]'); if (b) abrirDia(b.dataset.d); };
@@ -670,6 +967,8 @@ function bind() {
   $('busca').oninput = e => { S.busca = e.target.value; lista(); };
   $('cancelar').onclick = () => $('dlg').close();
   $('form').onsubmit = enviarForm;
+  $('fHs').onchange = atualizaHs;
+  $('fData').onchange = () => { if (!S.form) atualizaRep(); };
   $('fRep').onchange = e => {
     $('repAteL').hidden = !e.target.value;
     if (e.target.value && !$('fAte').value) { const d = parse($('fData').value || S.sel); d.setMonth(d.getMonth() + 3); $('fAte').value = key(d); }
@@ -698,19 +997,43 @@ function bind() {
   });
   $('loginBody').addEventListener('submit', enviarLogin);
 
+  /* marcos */
+  $('fPer').onsubmit = e => salvarMarco('p', e);
+  $('fCom').onsubmit = e => salvarMarco('c', e);
+  $('fOri').onsubmit = e => salvarMarco('o', e);
+  $('pCancel').onclick = () => limparMarco('fPer', 'pId', 'pOk', 'Adicionar período');
+  $('cCancel').onclick = () => limparMarco('fCom', 'cId', 'cOk', 'Adicionar data');
+  $('oCancel').onclick = () => limparMarco('fOri', 'oId', 'oOk', 'Adicionar orientação');
+  $('marcosView').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    for (const t of ['p', 'c', 'o']) {
+      if (b.dataset[t + 'Ed']) return editarMarco(t, b.dataset[t + 'Ed']);
+      if (b.dataset[t + 'Del']) return apagarMarco(t, b.dataset[t + 'Del']);
+    }
+  });
+
   /* administração */
+  const val = s => document.querySelector(s)?.value.trim();
   $('permView').addEventListener('click', async e => {
-    const t = e.target.closest('[data-tab]'); if (t) { S.admTab = t.dataset.tab; S.membrosOk = false; return admin(); }
+    const t = e.target.closest('[data-tab]'); if (t) { S.admTab = t.dataset.tab; S.membrosOk = false; S.forcaAdm = true; return admin(); }
     const rm = e.target.closest('[data-rm]');
     if (rm) { const m = S.membros.find(x => x.email === rm.dataset.rm); if ((await ask('Remover pessoa', `Remover ${m?.nome || ''}? Ela perde o acesso de edição.`, [{ t: 'Remover', cls: 'bad' }, { t: 'Cancelar' }])) === 0) acao(() => api.delMembro(rm.dataset.rm), 'Pessoa removida.', { membros: true, base: false }); return; }
-    const rn = e.target.closest('[data-ren-un]');
-    if (rn) { const v = document.querySelector(`[data-nome-un="${rn.dataset.renUn}"]`).value.trim(); if (v) acao(() => api.renUn(rn.dataset.renUn, v), 'Nome salvo.'); return; }
+    const sn = e.target.closest('[data-sv-nv]');
+    if (sn) { const v = val(`[data-nome-nv="${sn.dataset.svNv}"]`); if (v) acao(() => api.renNivel(sn.dataset.svNv, v), 'Nível salvo.'); return; }
+    const dn = e.target.closest('[data-del-nv]');
+    if (dn) { if ((await ask('Excluir nível', 'As unidades desse nível ficam sem nível. Continuar?', [{ t: 'Excluir', cls: 'bad' }, { t: 'Cancelar' }])) === 0) acao(() => api.delNivel(dn.dataset.delNv), 'Nível excluído.'); return; }
+    const su = e.target.closest('[data-sv-un]');
+    if (su) { const id = su.dataset.svUn, nome = val(`[data-nome-un="${id}"]`); if (nome) acao(() => api.updUn(id, { nome, nivel: val(`[data-niv-un="${id}"]`), pai: val(`[data-pai-un="${id}"]`) }), 'Unidade salva.'); return; }
     const du = e.target.closest('[data-del-un]');
     if (du) { const u = U(du.dataset.delUn); if ((await ask('Excluir calendário', `Excluir "${u?.nome}" e TODAS as atividades dele? Não dá para desfazer.`, [{ t: 'Excluir tudo', cls: 'bad' }, { t: 'Cancelar' }])) === 0) acao(() => api.delUn(du.dataset.delUn), 'Calendário excluído.', { membros: true }); return; }
     const st = e.target.closest('[data-sv-tp]');
-    if (st) { const id = st.dataset.svTp, nome = document.querySelector(`[data-nome-tp="${id}"]`).value.trim(), cor = document.querySelector(`[data-cor="${id}"]`).value; if (nome) acao(() => api.updTipo(id, nome, cor), 'Tipo salvo.'); return; }
+    if (st) { const id = st.dataset.svTp, nome = val(`[data-nome-tp="${id}"]`), cor = val(`[data-cor="${id}"]`); if (nome) acao(() => api.updTipo(id, nome, cor), 'Tipo salvo.'); return; }
     const dt = e.target.closest('[data-del-tp]');
-    if (dt) { if ((await ask('Excluir tipo', 'As atividades desse tipo ficam "Sem tipo". Continuar?', [{ t: 'Excluir', cls: 'bad' }, { t: 'Cancelar' }])) === 0) acao(() => api.delTipo(dt.dataset.delTp), 'Tipo excluído.'); }
+    if (dt) { if ((await ask('Excluir tipo', 'As atividades desse tipo ficam "Sem tipo". Continuar?', [{ t: 'Excluir', cls: 'bad' }, { t: 'Cancelar' }])) === 0) acao(() => api.delTipo(dt.dataset.delTp), 'Tipo excluído.'); return; }
+    const sd = e.target.closest('[data-sv-dv]');
+    if (sd) { const id = sd.dataset.svDv, sigla = val(`[data-sigla-dv="${id}"]`); if (sigla) acao(() => api.updDiv(id, sigla, val(`[data-nome-dv="${id}"]`), val(`[data-cor-dv="${id}"]`)), 'Divisão salva.'); return; }
+    const dd = e.target.closest('[data-del-dv]');
+    if (dd) { if ((await ask('Excluir divisão', 'Ela será removida das atividades. Continuar?', [{ t: 'Excluir', cls: 'bad' }, { t: 'Cancelar' }])) === 0) acao(() => api.delDiv(dd.dataset.delDv), 'Divisão excluída.'); }
   });
   $('permView').addEventListener('change', e => {
     const c = e.target;
@@ -718,17 +1041,18 @@ function bind() {
       const m = S.membros.find(x => x.email === c.dataset.pm), un = U(c.dataset.un);
       acao(async () => {
         await api.setPerm(m.email, un.id, c.checked);
-        if (c.checked && un.tipo === 'distrito') for (const f of S.un.filter(x => x.pai === un.id)) if (m.perms.includes(f.id)) await api.setPerm(m.email, f.id, false);
-      }, null, { membros: true, base: false }).then(() => { if (S.view === 'perm') admin(); });
-    } else if (c.dataset.papel) acao(() => api.setPapel(c.dataset.papel, c.value), 'Função alterada.', { membros: true, base: false }).then(() => admin());
+        if (c.checked) for (const f of descendentes(un.id)) if (m.perms.includes(f)) await api.setPerm(m.email, f, false);
+      }, null, { membros: true, base: false });
+    } else if (c.dataset.papel) acao(() => api.setPapel(c.dataset.papel, c.value), 'Função alterada.', { membros: true, base: false });
   });
   $('permView').addEventListener('submit', async e => {
     e.preventDefault();
     const f = e.target.id, v = id => $(id)?.value.trim();
-    if (f === 'fMembro') acao(() => api.addMembro(v('mEmail').toLowerCase(), v('mNome'), 'editor'), 'Pessoa adicionada.', { membros: true, base: false }).then(() => admin());
-    else if (f === 'fDist') acao(() => api.addUn(v('novoDist'), 'distrito', null), 'Distrito criado.');
-    else if (f === 'fCel') acao(() => api.addUn(v('novaCel'), 'celula', $('celPai').value), 'Célula criada.');
+    if (f === 'fMembro') acao(() => api.addMembro(v('mEmail').toLowerCase(), v('mNome'), 'editor'), 'Pessoa adicionada.', { membros: true, base: false });
+    else if (f === 'fNivN') acao(() => api.addNivel(v('novoNivel'), S.niveis.length), 'Nível criado.');
+    else if (f === 'fUnN') acao(() => api.addUn(v('novaUn'), $('nUnNivel').value, $('nUnPai').value), 'Unidade criada.');
     else if (f === 'fTipoN') acao(() => api.addTipo(v('tNome'), $('tCor').value), 'Tipo criado.');
+    else if (f === 'fDivN') acao(() => api.addDiv(v('dSigla'), v('dNome'), $('dCor').value), 'Divisão criada.');
   });
 
   addEventListener('keydown', e => {
@@ -743,6 +1067,7 @@ async function iniciar() {
   const tema = store.get('agenda-tema', null);
   if (tema) document.documentElement.dataset.theme = tema;
   bind();
+  $('fRep').innerHTML = opcoesRep(hojeK());
   render();
   if (!DEMO) {
     api.onAuth(async (ev, s) => {
