@@ -9,6 +9,7 @@ Agenda de atividades por unidade (sede, distritos, células... em qualquer níve
 | `config.js` | URL e chave do Supabase |
 | `supabase/schema.sql` | **Todo o backend**: tabelas, regras de segurança (RLS), tempo real, dados iniciais e contas. Passo a passo no topo do arquivo |
 | `ROADMAP.md` | Roteiro de desenvolvimento |
+| `dados/` | Calendário 2027 transcrito do PDF (CSV) e notas com as dúvidas a confirmar |
 
 ## Rodar
 1. Siga o passo a passo no topo de `supabase/schema.sql`.

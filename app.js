@@ -45,9 +45,12 @@ const AJUDA = {
   a_funcoes: ['Funções das pessoas', '• DEV: conta de manutenção do sistema, invisível para os demais.\n• Administrador: faz tudo, cadastra pessoas e cuida da estrutura.\n• Manutenção: edita atividades e marcos só das unidades marcadas para a pessoa e de tudo que está dentro delas.\n\nMarcar uma unidade libera ela e tudo que está dentro dela.'],
   a_convite: ['Como cadastrar uma pessoa', '1) Preencha nome, e-mail e função.\n2) Envie o convite (botões Copiar ou WhatsApp).\n3) A pessoa abre o link, escolhe a própria senha e entra com o mesmo e-mail.\n\nO convite vale 7 dias e só funciona uma vez. Se vencer, gere um novo código.'],
   a_niveis: ['Níveis', 'São os nomes dos degraus da organização (ex.: Sede, Distrito, Bloco). Servem para identificar cada unidade; quem fica dentro de quem é definido em Calendários.'],
-  a_unidades: ['Calendários (unidades)', 'Cada unidade é um calendário. Em "dentro de", escolha em qual unidade ela fica.\n\nQuem está embaixo enxerga também as atividades das unidades acima.\n\nExcluir uma unidade apaga as atividades dela, e só é possível se não houver unidades dentro dela.'],
+  a_unidades: ['Calendários (unidades)', 'Cada item é um calendário da organização.\n\n• "Adicionar dentro" cria uma unidade dentro daquela (ex.: um bloco dentro de um distrito).\n• O lápis edita o nome, o nível ou muda de lugar.\n• Quem está dentro enxerga também as atividades das unidades de cima.\n• Excluir apaga as atividades da unidade, e só é possível se não houver nada dentro dela.'],
   a_tipos: ['Tipos de atividade', 'Categoria da atividade com uma cor (ex.: Celebração, Reunião). Aparece na legenda do calendário.'],
   a_divisoes: ['Divisões', 'Etiquetas de público (ex.: DF, DS, JS). Uma atividade pode ter várias; sem nenhuma, vale para todos. Quem vê o calendário pode filtrar por divisão.'],
+  a_importar: ['Importar planilha', 'Cadastra de uma vez um calendário inteiro a partir de um arquivo CSV (Excel ou Planilhas Google "Salvar como CSV").\n\n1) Escolha o calendário de destino.\n2) Escolha o arquivo (ou use o calendário 2027 do projeto).\n3) Confira a pré-visualização: nada é gravado até você clicar em Importar.\n\nO que já existe (mesma data e nome) é pulado, então dá para importar de novo sem duplicar.\n\nO arquivo-modelo mostra as colunas e como preencher.'],
+  a_backup: ['Cópia de segurança', 'Baixa um arquivo (.json) com todo o conteúdo do calendário: unidades, níveis, tipos, divisões, atividades, períodos, datas anuais e orientações.\n\nNão inclui pessoas, e-mails nem senhas. Guarde o arquivo num lugar seguro.'],
+  a_zerar: ['Zona de perigo (somente DEV)', 'Apaga dados do app e NÃO dá para desfazer, a não ser que você tenha a cópia de segurança.\n\n• "Só o conteúdo": apaga atividades, períodos, feriados, datas anuais e orientações. Mantém a estrutura, os tipos e as pessoas.\n• "Tudo": apaga também unidades, níveis, tipos e divisões.\n\nNunca apaga as pessoas cadastradas nem as contas de login. Só a conta DEV consegue, e o banco também confere isso.'],
   paleta: ['Paleta de cores', 'Cores padronizadas para o calendário ficar uniforme. A cor escolhida aparece nas faixas de período, nos tipos de atividade e nas etiquetas das divisões.\n\nSe um item antigo tiver uma cor fora da paleta, ela aparece como "Cor atual" até você escolher uma da paleta.'],
   login_convite: ['Código do convite', 'O código veio na mensagem de convite que o administrador enviou. Use o mesmo e-mail que ele cadastrou.\n\nVale 7 dias e só pode ser usado uma vez.']
 };
@@ -249,6 +252,16 @@ function sbApi() {
       const p = ok(await sb.from('permissoes').select('unidade_id').eq('email', email));
       return { email, nome: m.nome, papel: m.papel, perms: p.map(x => x.unidade_id) };
     },
+    async backup() {
+      const out = { app: 'Nittei', versao: 1, gerado_em: new Date().toISOString() };
+      for (const t of ['niveis', 'unidades', 'tipos', 'divisoes', 'atividades', 'periodos', 'comemorativas', 'orientacoes']) {
+        const rows = [];
+        for (let f = 0; ; f += 1000) { const r = ok(await sb.from(t).select('*').range(f, f + 999)); rows.push(...r); if (r.length < 1000) break; }
+        out[t] = rows;
+      }
+      return out;
+    },
+    async zerar(escopo, confirmacao) { ok(await sb.rpc('zerar_dados', { escopo, confirmacao })); },
     async inserir(lista) { ok(await sb.from('atividades').insert(lista.map(appToDb))); },
     async atualizar(id, p) { ok(await sb.from('atividades').update(patchDb(p)).eq('id', id)); },
     async atualizarSerie(serie, desde, p) { ok(await sb.from('atividades').update(patchDb(p)).eq('serie_id', serie).gte('data', desde)); },
@@ -279,6 +292,9 @@ function sbApi() {
     addTipo: (nome, cor) => ins('tipos', { nome, cor }),
     updTipo: (id, nome, cor) => upd('tipos', id, { nome, cor }),
     delTipo: id => del('tipos', id),
+    inserirPeriodos: l => ins('periodos', l.map(p => ({ unidade_id: p.un, titulo: p.titulo, categoria: p.cat, data_ini: p.ini, data_fim: p.fim, cor: p.cor }))),
+    inserirComs: l => ins('comemorativas', l.map(c => ({ unidade_id: c.un, mes: c.mes, dia: c.dia, titulo: c.titulo, categoria: c.cat }))),
+    inserirOris: l => ins('orientacoes', l.map(o => ({ unidade_id: o.un, texto: o.texto, ano: o.ano, mes_ini: o.mi, mes_fim: o.mf }))),
     addPeriodo: p => ins('periodos', { unidade_id: p.un, titulo: p.titulo, categoria: p.cat, data_ini: p.ini, data_fim: p.fim, cor: p.cor }),
     updPeriodo: (id, p) => upd('periodos', id, { unidade_id: p.un, titulo: p.titulo, categoria: p.cat, data_ini: p.ini, data_fim: p.fim, cor: p.cor }),
     delPeriodo: id => del('periodos', id),
@@ -301,7 +317,7 @@ function sbApi() {
 
 /* Modo demonstração: mesma interface, dados no navegador */
 function demoApi() {
-  const K = 'agenda-demo-v3';
+  const K = 'agenda-demo-v4';
   const exemplo = () => {
     const un = [
       { id: 'sede', nome: 'Sede', nivel: 'n0', pai: null },
@@ -323,7 +339,8 @@ function demoApi() {
     const membros = [
       { email: 'pr.marcos@demo', nome: 'Pr. Marcos', papel: 'admin', perms: [] },
       { email: 'ana@demo', nome: 'Ana Souza', papel: 'editor', perms: ['c1'] },
-      { email: 'joao@demo', nome: 'João Pereira', papel: 'editor', perms: ['d1'] }
+      { email: 'joao@demo', nome: 'João Pereira', papel: 'editor', perms: ['d1'] },
+      { email: 'dev@demo', nome: 'Conta DEV (demonstração)', papel: 'dev', perms: [] }
     ];
     const ev = [];
     const add = (un, data, ini, titulo, tipo, local, resp, fim = '', extra = {}) => ev.push({ id: uid(), un, data, ate: null, hs: ini ? 'definido' : 'dia_inteiro', ini: ini || '', fim, titulo, tipo, local, resp, desc: '', serie: null, modal: '', real: '', divs: [], ...extra });
@@ -377,12 +394,20 @@ function demoApi() {
     async entrarDemo(email) { D.sessao = email; save(); },
     async signOut() { D.sessao = null; save(); },
     async eu(email) { const m = em(email); return m ? cp(m) : null; },
+    async backup() { return cp({ app: 'Nittei (demo)', versao: 1, gerado_em: new Date().toISOString(), niveis: D.niveis, unidades: D.un, tipos: D.tipos, divisoes: D.divs, atividades: D.ev, periodos: D.periodos, comemorativas: D.com, orientacoes: D.ori }); },
+    async zerar(escopo, conf) {
+      if (em(D.sessao)?.papel !== 'dev') throw new Error('Apenas a conta DEV pode zerar os dados.');
+      if (conf !== 'ZERAR') throw new Error('Confirmação inválida.');
+      D.ev = []; D.periodos = []; D.com = []; D.ori = [];
+      if (escopo === 'tudo') { D.un = []; D.niveis = []; D.tipos = []; D.divs = []; D.membros.forEach(m => { m.perms = []; }); }
+      save();
+    },
     async inserir(l) { D.ev.push(...cp(l)); save(); },
     async atualizar(id, p) { const e = D.ev.find(x => x.id === id); if (e) Object.assign(e, cp(p)); save(); },
     async atualizarSerie(s, desde, p) { D.ev.filter(e => e.serie === s && e.data >= desde).forEach(e => Object.assign(e, cp(p))); save(); },
     async apagar(id) { D.ev = D.ev.filter(e => e.id !== id); save(); },
     async apagarSerie(s, desde) { D.ev = D.ev.filter(e => !(e.serie === s && e.data >= desde)); save(); },
-    async membros() { return cp(D.membros).map(m => ({ ...m, conta: !m.convite, expira: m.expira || null })); },
+    async membros() { const eu_ = em(D.sessao); return cp(D.membros.filter(m => m.papel !== 'dev' || eu_?.papel === 'dev')).map(m => ({ ...m, conta: !m.convite, expira: m.expira || null })); },
     async addMembro(email, nome, papel, convite, expira) { if (em(email)) throw new Error('duplicate key'); D.membros.push({ email, nome, papel, perms: [], convite, expira }); save(); },
     async novoConvite(email, convite, expira) { Object.assign(em(email), { convite, expira }); save(); },
     async setPapel(email, papel) { em(email).papel = papel; save(); },
@@ -409,6 +434,9 @@ function demoApi() {
     async addTipo(nome, cor) { D.tipos.push({ id: uid(), nome, cor }); save(); },
     async updTipo(id, nome, cor) { Object.assign(D.tipos.find(t => t.id === id), { nome, cor }); save(); },
     async delTipo(id) { D.tipos = D.tipos.filter(t => t.id !== id); D.ev.forEach(e => { if (e.tipo === id) e.tipo = null; }); save(); },
+    async inserirPeriodos(l) { l.forEach(p => D.periodos.push({ id: uid(), ...cp(p) })); save(); },
+    async inserirComs(l) { l.forEach(c => D.com.push({ id: uid(), ...cp(c) })); save(); },
+    async inserirOris(l) { l.forEach(o => D.ori.push({ id: uid(), ...cp(o) })); save(); },
     async addPeriodo(p) { D.periodos.push({ id: uid(), ...cp(p) }); save(); },
     async updPeriodo(id, p) { Object.assign(D.periodos.find(x => x.id === id), cp(p)); save(); },
     async delPeriodo(id) { D.periodos = D.periodos.filter(x => x.id !== id); save(); },
@@ -459,6 +487,7 @@ function arvore() { // lista plana na ordem da árvore, com profundidade
   S.un.forEach(u => walk(u, 0));
   return out;
 }
+const isDev = () => S.me?.papel === 'dev';
 const isAdm = () => S.me?.papel === 'admin' || S.me?.papel === 'dev';
 function pode(unId) {
   if (!S.me) return false;
@@ -544,9 +573,9 @@ function render() {
     ...(editaveis().length ? [['marcos', ic('flag') + '<span>Marcos</span>']] : []), ...(isAdm() ? [['perm', ic('settings') + '<span>Admin</span>']] : [])]
     .map(([k, n]) => `<button data-v="${k}" aria-pressed="${S.view === k}">${n}</button>`).join('');
   $('entrar').hidden = logado;
-  $('trocarSenha').hidden = DEMO || !logado;
-  $('admBar').hidden = !logado;
-  if (logado) { const t = S.me ? (S.me.papel === 'dev' ? acesso(S.me) : `${S.me.nome} · ${acesso(S.me)}`) : `${S.sessao.email} · ainda sem acesso de edição (peça ao administrador para liberar este e-mail)`; $('admTxt').textContent = t; $('admTxt').title = t; }
+  $('conta').hidden = !logado;
+  $('trocarSenha').hidden = DEMO;
+  if (logado) contaInfo();
 
   const agenda = ['cal', 'list', 'prox'].includes(S.view);
   $('agenda').hidden = !agenda;
@@ -582,6 +611,17 @@ function render() {
   if ($('dia').open) detalhe();
 }
 
+const rotuloPapel = p => p === 'dev' ? 'DEV (manutenção do sistema)' : p === 'admin' ? 'Administrador' : 'Manutenção';
+function contaInfo() {
+  const m = S.me;
+  let h = `<div class="conta-id">${ic('account_circle')}<div><b>${esc(m ? (m.papel === 'dev' ? 'Conta de manutenção' : m.nome) : 'Sem acesso de edição')}</b><small>${esc(S.sessao.email)}</small></div></div>`;
+  if (!m) h += '<p class="conta-p">O seu e-mail ainda não foi liberado para editar. Peça ao administrador para cadastrá-lo em Admin → Pessoas.</p>';
+  else {
+    h += `<p class="conta-p"><b>Função:</b> ${rotuloPapel(m.papel)}</p>`;
+    h += `<p class="conta-p"><b>Pode editar:</b> ${m.papel !== 'editor' ? 'todos os calendários' : m.perms.length ? m.perms.map(p => esc(U(p)?.nome || '?') + (filhos(p).length ? ' (e tudo abaixo)' : '')).join(', ') : 'nenhum calendário liberado ainda'}</p>`;
+  }
+  $('contaInfo').innerHTML = h;
+}
 function orientacoes() {
   const m = S.mes + 1, set = conjuntoVisivel();
   const l = S.ori.filter(o => o.ano === S.ano && o.mi <= m && m <= o.mf && unOk(o.un, set));
@@ -610,7 +650,7 @@ function cal() {
     h += `<button class="${cls}" data-d="${k}" ${faixas.length ? `style="--pc:${esc(faixas[0].cor)}"` : ''} aria-label="${d.getDate()} de ${MESES[d.getMonth()]}, ${l.length} atividades${nomes ? '. ' + esc(nomes) : ''}">
       <span class="numrow"><span class="num">${d.getDate()}</span>${estrela ? `<span class="star" title="${esc(ms.filter(m => m.cat === 'comemorativa').map(m => m.t).join('; '))}">${ic('star')}</span>` : ''}</span>
       ${faixas.slice(0, 2).map(m => `<span class="faixa" style="background:${esc(m.cor)};color:${txt(m.cor)}">${(m.ini === k || d.getDay() === 0 || i === 0) ? esc(m.t) : '&nbsp;'}</span>`).join('')}
-      ${l.slice(0, 3).map(e => `<span class="chip" style="background:${esc(T(e.tipo).cor)}">${chipHora(e)}${esc(e.titulo)}</span>`).join('')}
+      ${l.slice(0, 3).map(e => `<span class="chip" style="background:${esc(T(e.tipo).cor)};color:${corTxt(T(e.tipo).cor)}">${chipHora(e)}${esc(e.titulo)}</span>`).join('')}
       ${l.length > 3 ? `<span class="more">+${l.length - 3} mais</span>` : ''}
       <span class="dots">${l.map(e => `<i style="background:${esc(T(e.tipo).cor)}"></i>`).join('')}</span>
     </button>`;
@@ -649,7 +689,7 @@ function cartao(e, tag) {
   const tempo = e.hs === 'definido' ? `<time>${e.ini}${e.fim ? `<small>até ${e.fim}</small>` : ''}</time>` : `<time class="all">${e.hs === 'dia_inteiro' ? 'Dia<br>inteiro' : 'A<br>definir'}</time>`;
   return `<${tag} class="ev" ${tag === 'button' ? `data-d="${e.data < hojeK() ? hojeK() : e.data}"` : ''} style="border-color:${esc(t.cor)}">
     ${tempo}
-    <div class="info"><b>${esc(e.titulo)}</b><span class="tp" style="background:${esc(t.cor)};color:${txt(t.cor)}">${esc(t.nome)}</span>${e.divs.map(i => DV(i) ? `<span class="tp dv" style="background:${esc(DV(i).cor)};color:${txt(DV(i).cor)}">${esc(DV(i).sigla)}</span>` : '').join('')}
+    <div class="evinfo"><b>${esc(e.titulo)}</b><span class="tp" style="background:${esc(t.cor)};color:${txt(t.cor)}">${esc(t.nome)}</span>${e.divs.map(i => DV(i) ? `<span class="tp dv" style="background:${esc(DV(i).cor)};color:${txt(DV(i).cor)}">${esc(DV(i).sigla)}</span>` : '').join('')}
     <div class="meta">${e.ate ? `<span class="mi">${ic('date_range')}${fmtCurto(e.data)} a ${fmtCurto(e.ate)}</span>` : ''}<span class="mi">${ic('church')}${esc(U(e.un)?.nome)}</span><span class="mi">${ic('location_on')}${esc(e.local) || 'Local a definir'}${e.modal ? ` · ${MODAL[e.modal]}` : ''}</span><span class="mi">${ic('person')}${esc(e.resp) || 'A definir'}</span>${e.real ? `<span class="mi">${ic('groups')}${esc(e.real)}</span>` : ''}</div>
     ${e.desc ? `<div class="desc">${esc(e.desc)}</div>` : ''}</div>`;
 }
@@ -756,14 +796,12 @@ async function apagarMarco(tipo, id) {
 
 /* ---------------- administração ---------------- */
 async function admin() {
-  const tabs = [['pessoas', ic('group') + ' Pessoas e permissões'], ['estrutura', ic('account_tree') + ' Estrutura'], ['tipos', ic('palette') + ' Tipos e divisões']];
+  const tabs = [['pessoas', ic('group') + '<span class="tl">Pessoas e permissões</span><span class="ts">Pessoas</span>'], ['estrutura', ic('account_tree') + '<span class="tl">Estrutura</span><span class="ts">Estrutura</span>'], ['tipos', ic('palette') + '<span class="tl">Tipos e divisões</span><span class="ts">Tipos</span>'], ['importar', ic('database') + '<span class="tl">Importar e dados</span><span class="ts">Dados</span>']];
   $('admTabs').innerHTML = tabs.map(([k, n]) => `<button role="tab" data-tab="${k}" aria-selected="${S.admTab === k}">${n}</button>`).join('');
   const B = $('admBody');
   const ativo = document.activeElement;
   if (!S.forcaAdm && ativo && B.contains(ativo) && ativo.matches('input,select,textarea')) return; // não apaga o que está sendo digitado
   S.forcaAdm = false;
-  const nivOpts = sel => '<option value="">— sem nível —</option>' + S.niveis.map(n => `<option value="${n.id}" ${n.id === sel ? 'selected' : ''}>${esc(n.nome)}</option>`).join('');
-  const paiOpts = (sel, excluir) => '<option value="">— topo (sem unidade acima) —</option>' + arvore().filter(({ u }) => !excluir.includes(u.id)).map(({ u, prof }) => `<option value="${u.id}" ${u.id === sel ? 'selected' : ''}>${'   '.repeat(prof)}${prof ? '↳ ' : ''}${esc(u.nome)}</option>`).join('');
   if (S.admTab === 'pessoas') {
     if (!S.membrosOk) { B.innerHTML = '<p class="empty">Carregando…</p>'; try { S.membros = await api.membros(); S.membrosOk = true; } catch (e) { B.innerHTML = `<p class="erro">${esc(msgErro(e))}</p>`; return; } if (S.view !== 'perm' || S.admTab !== 'pessoas') return; }
     const arv = arvore();
@@ -787,25 +825,286 @@ async function admin() {
     <h3>Adicionar pessoa ${inf('a_convite')}</h3>
     <form class="row" id="fMembro"><input id="mNome" required placeholder="Nome" maxlength="80"><input id="mEmail" type="email" required placeholder="E-mail" maxlength="120"><select id="mPapel" aria-label="Função"><option value="editor">Manutenção (edita o que for liberado)</option><option value="admin">Administrador (tudo, cria contas)</option></select><button class="btn main">Adicionar e gerar convite</button></form>`;
   } else if (S.admTab === 'estrutura') {
-    B.innerHTML = `<h3 style="margin-top:0">Níveis ${inf('a_niveis')}</h3>
-    <p class="hint" style="display:block">São só os nomes dos degraus da hierarquia (ex.: Sede, Distrito, Bloco). Cada unidade escolhe um nível.</p>
-    <div class="list">${S.niveis.map(n => `<div class="row"><input data-nome-nv="${n.id}" value="${esc(n.nome)}" maxlength="60" aria-label="Nome do nível"><button class="btn" data-sv-nv="${n.id}">Salvar</button><button class="btn bad" data-del-nv="${n.id}">Excluir</button></div>`).join('') || '<p class="empty">Nenhum nível.</p>'}</div>
-    <form class="row" id="fNivN" style="margin-top:10px"><input id="novoNivel" required maxlength="60" placeholder="Novo nível (ex.: Regional)"><button class="btn">Criar nível</button></form>
-    <h3>Calendários (unidades) ${inf('a_unidades')}</h3>
-    <p class="hint" style="display:block">Quem está embaixo enxerga também as atividades das unidades acima. Mude a coluna "dentro de" para reorganizar.</p>
-    <div class="list">${arvore().map(({ u, prof }) => `<div class="unitrow" style="--ind:${prof * 20}px"><input data-nome-un="${u.id}" value="${esc(u.nome)}" maxlength="80" aria-label="Nome"><select data-niv-un="${u.id}" aria-label="Nível">${nivOpts(u.nivel)}</select><select data-pai-un="${u.id}" aria-label="Dentro de">${paiOpts(u.pai, [u.id, ...descendentes(u.id)])}</select><span class="rowbtns"><button class="btn" data-sv-un="${u.id}">Salvar</button><button class="btn bad" data-del-un="${u.id}">Excluir</button></span></div>`).join('') || '<p class="empty">Nenhuma unidade ainda.</p>'}</div>
-    <h3>Nova unidade</h3>
-    <form class="row" id="fUnN"><input id="novaUn" required maxlength="80" placeholder="Nome (ex.: Distrito Olinda)"><select id="nUnNivel" aria-label="Nível">${nivOpts('')}</select><select id="nUnPai" aria-label="Dentro de">${paiOpts('', [])}</select><button class="btn main">Criar unidade</button></form>`;
+    const arv = arvore();
+    B.innerHTML = `<div class="intro">${ic('lightbulb')}<div><b>Monte a organização de cima para baixo.</b> Cada item abaixo é um calendário. Quem está <i>dentro</i> de um item enxerga também as atividades dele. Para começar, adicione a unidade do topo e depois use <b>Adicionar dentro</b> em cada uma. ${inf('a_unidades')}</div></div>
+    <div class="treehead"><h3>Calendários</h3><button class="btn main" data-un-add="">${ic('add')} Adicionar no topo</button></div>
+    <div class="tree2">${arv.map(({ u, prof }) => {
+      const nf = filhos(u.id).length;
+      return `<div class="node" style="--d:${Math.min(prof, 6)}"><span class="nodeico">${ic(prof ? 'subdirectory_arrow_right' : 'account_tree')}</span><div class="nodetxt"><b>${esc(u.nome)}</b>${nomeNivel(u) ? `<span class="badge">${esc(nomeNivel(u))}</span>` : ''}${nf ? `<small>${nf} dentro</small>` : ''}</div><span class="nodebtns"><button class="btn" data-un-add="${u.id}" title="Adicionar uma unidade dentro de ${esc(u.nome)}">${ic('add')} Adicionar dentro</button><button class="btn" data-un-ed="${u.id}" aria-label="Editar ${esc(u.nome)}" title="Editar">${ic('edit')}</button><button class="btn bad" data-del-un="${u.id}" aria-label="Excluir ${esc(u.nome)}" ${nf ? 'disabled title="Primeiro mova ou exclua o que está dentro dela"' : 'title="Excluir"'}>${ic('delete')}</button></span></div>`;
+    }).join('') || '<p class="empty">Nenhuma unidade ainda. Comece adicionando a unidade do topo.</p>'}</div>
+    <details class="nivdet"><summary>Nomes dos níveis (Sede, Distrito, Bloco...) ${inf('a_niveis')}</summary>
+      <p class="hint" style="display:block">Só rótulos para identificar cada degrau. Mudar o nome aqui muda em todas as unidades daquele nível.</p>
+      <div class="list">${S.niveis.map(n => `<div class="row"><input data-nome-nv="${n.id}" value="${esc(n.nome)}" maxlength="60" aria-label="Nome do nível"><button class="btn" data-sv-nv="${n.id}">Salvar</button><button class="btn bad" data-del-nv="${n.id}">Excluir</button></div>`).join('') || '<p class="empty">Nenhum nível.</p>'}</div>
+      <form class="row" id="fNivN" style="margin-top:10px"><input id="novoNivel" required maxlength="60" placeholder="Novo nível (ex.: Regional)"><button class="btn">Criar nível</button></form>
+    </details>`;
+  } else if (S.admTab === 'importar') {
+    const destino = S.impUn && U(S.impUn) ? S.impUn : (arvore()[0]?.u.id || '');
+    S.impUn = destino;
+    B.innerHTML = `<div class="intro">${ic('upload_file')}<div><b>Importe um calendário inteiro de uma planilha.</b> Você vê tudo antes de gravar, e o que já existe é pulado. ${inf('a_importar')}</div></div>
+    <div class="impbox">
+      <label class="fld grow"><span class="lt">1. Calendário de destino</span><select id="impUn">${opcoesUn(null, false)}</select></label>
+      <div><span class="lt"><b>2. Arquivo</b></span><div class="rowbtns2" style="margin-top:6px">
+        <button class="btn main" data-imp="exemplo">${ic('event')} Usar o calendário 2027 do projeto</button>
+        <label class="btn filebtn">${ic('folder_open')} Escolher arquivo CSV<input type="file" id="impFile" accept=".csv,text/csv" hidden></label>
+        <button class="btn" data-imp="modelo">${ic('download')} Baixar modelo</button>
+      </div></div>
+      <div id="impPrev">${impPrev()}</div>
+    </div>
+    <h3>Cópia de segurança ${inf('a_backup')}</h3>
+    <p class="hint" style="display:block">Baixa um arquivo com todo o conteúdo do calendário. Não inclui pessoas nem senhas.</p>
+    <button class="btn" data-dado="backup">${ic('download')} Baixar cópia de segurança</button>
+    ${isDev() ? `<section class="perigo"><h3>${ic('warning')} Zona de perigo · somente DEV ${inf('a_zerar')}</h3>
+      <p style="margin:0">Apaga dados do app. <b>Não dá para desfazer</b> (só pela cópia de segurança).</p>
+      <label class="ck"><input type="radio" name="zScope" value="conteudo" checked><span><b>Só o conteúdo do calendário</b>: atividades, períodos, feriados, datas anuais e orientações. Mantém unidades, tipos, divisões e pessoas.</span></label>
+      <label class="ck"><input type="radio" name="zScope" value="tudo"><span><b>Tudo</b>: além do conteúdo, apaga unidades, níveis, tipos e divisões. Mantém só as pessoas e as contas.</span></label>
+      <label class="ck"><input type="checkbox" id="zBackup" checked><span>Baixar uma cópia de segurança antes de apagar</span></label>
+      <label class="fld grow"><span>Digite <b>ZERAR</b> para liberar o botão</span><input id="zConf" autocomplete="off" placeholder="ZERAR" style="max-width:260px"></label>
+      <div><button class="btn bad" id="zGo" disabled>${ic('delete_forever')} Apagar dados</button></div></section>` : ''}`;
+    $('impUn').value = destino;
   } else {
-    B.innerHTML = `<h3 style="margin-top:0">Tipos de atividade ${inf('a_tipos')}</h3>
-    <p class="hint" style="display:block">Cada tipo tem uma cor. As atividades aparecem no calendário com essa cor.</p>
-    <div class="list">${S.tipos.map(t => `<div class="row"><input data-nome-tp="${t.id}" value="${esc(t.nome)}" maxlength="40" aria-label="Nome"><button class="btn" data-sv-tp="${t.id}">Salvar</button><button class="btn bad" data-del-tp="${t.id}">Excluir</button><div class="paleta" data-cor="${t.id}" role="radiogroup" aria-label="Cor">${paletaHtml('cor-tp-' + t.id, t.cor)}</div></div>`).join('')}</div>
-    <form class="row" id="fTipoN" style="margin-top:10px"><input id="tNome" required maxlength="40" placeholder="Novo tipo"><button class="btn main">Criar tipo</button><div class="paleta" id="tCor" role="radiogroup" aria-label="Cor">${paletaHtml('tCor', '#1f5fbf')}</div></form>
-    <h3>Divisões ${inf('a_divisoes')}</h3>
-    <p class="hint" style="display:block">Etiquetas de público (ex.: DF, JS). Uma atividade pode ter várias; sem nenhuma, vale para todos.</p>
-    <div class="list">${S.divs.map(d => `<div class="row"><input data-sigla-dv="${d.id}" value="${esc(d.sigla)}" maxlength="12" style="flex:0 1 110px" aria-label="Sigla"><input data-nome-dv="${d.id}" value="${esc(d.nome)}" maxlength="60" placeholder="Nome completo (opcional)" aria-label="Nome"><button class="btn" data-sv-dv="${d.id}">Salvar</button><button class="btn bad" data-del-dv="${d.id}">Excluir</button><div class="paleta" data-cor-dv="${d.id}" role="radiogroup" aria-label="Cor">${paletaHtml('cor-dv-' + d.id, d.cor)}</div></div>`).join('') || '<p class="empty">Nenhuma divisão ainda.</p>'}</div>
-    <form class="row" id="fDivN" style="margin-top:10px"><input id="dSigla" required maxlength="12" placeholder="Sigla (ex.: JS)" style="flex:0 1 130px"><input id="dNome" maxlength="60" placeholder="Nome completo (opcional)"><button class="btn main">Criar divisão</button><div class="paleta" id="dCor" role="radiogroup" aria-label="Cor">${paletaHtml('dCor', '#6b7280')}</div></form>`;
+    const lin = (kind, id, esquerda, meio) => `<div class="drow">${esquerda}<span class="dtxt">${meio}</span><span class="nodebtns"><button class="btn" data-it-ed="${kind}:${id}" aria-label="Editar" title="Editar">${ic('edit')}</button><button class="btn bad" data-it-del="${kind}:${id}" aria-label="Excluir" title="Excluir">${ic('delete')}</button></span></div>`;
+    B.innerHTML = `<div class="twocol">
+      <section>
+        <div class="treehead"><h3>Tipos de atividade ${inf('a_tipos')}</h3><button class="btn main" data-it-add="tipo">${ic('add')} Novo tipo</button></div>
+        <div class="dense">${S.tipos.map(t => lin('tipo', t.id, `<span class="sw" style="background:${esc(t.cor)}"></span>`, `<b>${esc(t.nome)}</b>`)).join('') || '<p class="empty">Nenhum tipo ainda.</p>'}</div>
+      </section>
+      <section>
+        <div class="treehead"><h3>Divisões ${inf('a_divisoes')}</h3><button class="btn main" data-it-add="div">${ic('add')} Nova divisão</button></div>
+        <div class="dense">${S.divs.map(d => lin('div', d.id, `<span class="dvtag big" style="background:${esc(d.cor)};color:${corTxt(d.cor)}">${esc(d.sigla)}</span>`, d.nome ? esc(d.nome) : '<small>sem nome completo</small>')).join('') || '<p class="empty">Nenhuma divisão ainda.</p>'}</div>
+      </section>
+    </div>`;
   }
+}
+
+/* ---- janela de criar/editar unidade ---- */
+function proxNivel(paiId) {
+  const p = paiId ? U(paiId) : null;
+  if (!p) return S.niveis[0]?.id || '';
+  const i = S.niveis.findIndex(n => n.id === p.nivel);
+  return (i >= 0 && S.niveis[i + 1] ? S.niveis[i + 1].id : p.nivel) || '';
+}
+function abrirUn({ id, pai } = {}) {
+  S.unEdit = id || null;
+  const u = id ? U(id) : null;
+  $('unT').textContent = u ? `Editar "${u.nome}"` : pai ? `Nova unidade dentro de "${U(pai)?.nome}"` : 'Nova unidade no topo';
+  $('unNome').value = u ? u.nome : '';
+  $('unNivel').innerHTML = '<option value="">— sem nível —</option>' + S.niveis.map(n => `<option value="${n.id}">${esc(n.nome)}</option>`).join('');
+  $('unNivel').value = u ? (u.nivel || '') : proxNivel(pai);
+  const fora = u ? [u.id, ...descendentes(u.id)] : [];
+  $('unPai').innerHTML = '<option value="">— Nenhuma (fica no topo) —</option>' + arvore().filter(x => !fora.includes(x.u.id)).map(({ u: x, prof }) => `<option value="${x.id}">${'\u00A0\u00A0\u00A0'.repeat(prof)}${prof ? '↳ ' : ''}${esc(x.nome)}</option>`).join('');
+  $('unPai').value = u ? (u.pai || '') : (pai || '');
+  $('unOk').textContent = u ? 'Salvar' : 'Criar unidade';
+  $('unErro').hidden = true; $('unOk').disabled = false;
+  $('unDlg').showModal(); $('unNome').focus();
+}
+async function enviarUn(e) {
+  e.preventDefault();
+  const nome = $('unNome').value.trim(); if (!nome) return;
+  $('unOk').disabled = true; $('unErro').hidden = true;
+  try {
+    if (S.unEdit) await api.updUn(S.unEdit, { nome, nivel: $('unNivel').value, pai: $('unPai').value });
+    else await api.addUn(nome, $('unNivel').value, $('unPai').value);
+    $('unDlg').close(); toast(S.unEdit ? 'Unidade salva.' : 'Unidade criada.');
+    S.forcaAdm = true; await carregar({ base: true });
+  } catch (x) { $('unErro').textContent = msgErro(x); $('unErro').hidden = false; }
+  $('unOk').disabled = false;
+}
+
+/* ---------------- importar planilha (CSV) ---------------- */
+function parseCSV(txt) {
+  txt = txt.replace(/^\uFEFF/, '');
+  const prim = txt.split(/\r?\n/)[0] || '';
+  const d = (prim.match(/;/g) || []).length >= (prim.match(/,/g) || []).length ? ';' : ',';
+  const rows = []; let r = [], c = '', q = false;
+  for (let i = 0; i < txt.length; i++) {
+    const ch = txt[i];
+    if (q) { if (ch === '"') { if (txt[i + 1] === '"') { c += '"'; i++; } else q = false; } else c += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === d) { r.push(c); c = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && txt[i + 1] === '\n') i++; r.push(c); c = ''; if (r.some(x => x.trim() !== '')) rows.push(r); r = []; }
+    else c += ch;
+  }
+  r.push(c); if (r.some(x => x.trim() !== '')) rows.push(r);
+  if (!rows.length) return [];
+  const cab = rows[0].map(x => x.trim().toLowerCase());
+  return rows.slice(1).map((l, i) => { const o = { _linha: i + 2 }; cab.forEach((k, j) => { o[k] = (l[j] ?? '').trim(); }); return o; });
+}
+function isoData(s) {
+  s = (s || '').trim();
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/), y, mo, d;
+  if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else if ((m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))) { d = +m[1]; mo = +m[2]; y = +m[3]; }
+  else return null;
+  const t = new Date(y, mo - 1, d);
+  return t.getFullYear() === y && t.getMonth() === mo - 1 && t.getDate() === d ? `${y}-${pad(mo)}-${pad(d)}` : null;
+}
+function isoHora(s) {
+  const m = (s || '').trim().toLowerCase().match(/^(\d{1,2})(?:[:h]\s*(\d{2}))?\s*h?(?:rs?)?$/);
+  if (!m || +m[1] > 23 || (m[2] && +m[2] > 59)) return null;
+  return pad(+m[1]) + ':' + (m[2] || '00');
+}
+function corDaPaleta(s) {
+  s = (s || '').trim().toLowerCase();
+  if (/^#[0-9a-f]{6}$/.test(s)) return s;
+  return PALETA.find(([n]) => n.toLowerCase() === s)?.[1] || null;
+}
+function planejarImport(linhas) {
+  const p = { ativ: [], per: [], com: [], ori: [], avisos: [], tiposNovos: new Set(), divsNovas: new Set(), total: linhas.length };
+  const aviso = (l, m) => p.avisos.push(`Linha ${l._linha}: ${m}`);
+  for (const l of linhas) {
+    const reg = (l.registro || '').toLowerCase();
+    if (reg === 'atividade') {
+      const data = isoData(l.data), ate = l.data_fim ? isoData(l.data_fim) : null;
+      if (!l.titulo) { aviso(l, 'atividade sem título (pulada).'); continue; }
+      if (!data) { aviso(l, `data inválida em "${l.titulo}" (pulada).`); continue; }
+      if (l.data_fim && (!ate || ate < data)) { aviso(l, `data de fim inválida em "${l.titulo}" (pulada).`); continue; }
+      let hs = 'definido', ini = null, fim = '';
+      const h = (l.horario || '').toLowerCase();
+      if (!h) hs = 'a_definir';
+      else if (/dia\s*inteiro/.test(h)) hs = 'dia_inteiro';
+      else if (/definir/.test(h)) hs = 'a_definir';
+      else { ini = isoHora(h); if (!ini) { aviso(l, `horário "${l.horario}" inválido em "${l.titulo}" (ficou "a definir").`); hs = 'a_definir'; } }
+      if (hs === 'definido' && l.fim) { const f = isoHora(l.fim); if (f && f > ini && !ate) fim = f; else aviso(l, `horário de fim ignorado em "${l.titulo}".`); }
+      const divs = (l.divisoes || '').split(/[+,/;]/).map(x => x.trim().toUpperCase()).filter(Boolean);
+      divs.forEach(sg => { if (!S.divs.some(d => d.sigla.toUpperCase() === sg)) p.divsNovas.add(sg); });
+      if (l.tipo && !S.tipos.some(t => t.nome.toLowerCase() === l.tipo.toLowerCase())) p.tiposNovos.add(l.tipo);
+      const mod = (l.modalidade || '').toLowerCase();
+      p.ativ.push({ titulo: l.titulo, data, ate: ate === data ? null : ate, hs, ini, fim, tipoNome: l.tipo || '', divsSig: divs, modal: ['presencial', 'online', 'hibrido'].includes(mod) ? mod : '', desc: l.observacoes || '', _l: l });
+    } else if (reg === 'periodo') {
+      const ini = isoData(l.data), fim = isoData(l.data_fim || l.data);
+      if (!l.titulo || !ini || !fim || fim < ini) { aviso(l, 'período inválido (pulado).'); continue; }
+      const cat = (l.tipo || '').toLowerCase() === 'feriado' ? 'feriado' : 'periodo';
+      p.per.push({ titulo: l.titulo, cat, ini, fim, cor: corDaPaleta(l.cor) || (cat === 'feriado' ? '#ffe600' : '#f2b300') });
+    } else if (reg === 'anual') {
+      const d = isoData(l.data);
+      if (!l.titulo || !d) { aviso(l, 'data anual inválida (pulada).'); continue; }
+      p.com.push({ titulo: l.titulo, mes: +d.slice(5, 7), dia: +d.slice(8, 10), cat: (l.tipo || '').toLowerCase() === 'feriado' ? 'feriado' : 'comemorativa' });
+    } else if (reg === 'orientacao') {
+      const ano = +l.ano, mi = +l.mes_ini, mf = +l.mes_fim || mi;
+      if (!l.titulo || !ano || !(mi >= 1 && mi <= 12) || !(mf >= mi && mf <= 12)) { aviso(l, 'orientação inválida (pulada).'); continue; }
+      p.ori.push({ texto: l.titulo, ano, mi, mf });
+    } else aviso(l, `tipo de registro "${l.registro}" não reconhecido (pulado).`);
+  }
+  return p;
+}
+function impPrev() {
+  const I = S.imp;
+  if (!I) return '<p class="hint" style="display:block">Escolha um arquivo para ver a pré-visualização.</p>';
+  const p = I.plano;
+  const lista = (t, s) => s.size ? `<li>${t}: <b>${[...s].map(esc).join(', ')}</b></li>` : '';
+  const n = p.ativ.length + p.per.length + p.com.length + p.ori.length;
+  return `<div class="impprev"><h3>3. Pré-visualização <small>${esc(I.nome)}</small></h3>
+    <ul class="impcount"><li><b>${p.ativ.length}</b> atividades</li><li><b>${p.per.length}</b> períodos</li><li><b>${p.com.length}</b> datas anuais</li><li><b>${p.ori.length}</b> orientações</li></ul>
+    <ul class="implist">${lista('Tipos de atividade novos (serão criados)', p.tiposNovos)}${lista('Divisões novas (serão criadas, só com a sigla)', p.divsNovas)}</ul>
+    <label class="ck"><input type="checkbox" id="impGlobal" ${S.impGlobal === false ? '' : 'checked'}><span>Períodos, datas anuais e orientações valem para <b>todos os calendários</b> (desmarque para valerem só no destino)</span></label>
+    ${p.avisos.length ? `<details class="impav" ${p.avisos.length < 8 ? 'open' : ''}><summary>${ic('warning')} ${p.avisos.length} aviso(s)</summary><ul>${p.avisos.slice(0, 40).map(x => `<li>${esc(x)}</li>`).join('')}${p.avisos.length > 40 ? `<li>… e mais ${p.avisos.length - 40}</li>` : ''}</ul></details>` : ''}
+    ${S.impRes ? `<p class="ok-msg">${ic('check_circle')} ${esc(S.impRes)}</p>` : ''}
+    <div class="rowbtns2"><button class="btn main" data-imp="go" ${n && !S.impBusy ? '' : 'disabled'}>${ic('upload')} ${S.impBusy ? 'Importando…' : 'Importar agora'}</button><button class="btn" data-imp="limpar">Cancelar</button></div></div>`;
+}
+function lerPlano(nome, texto) {
+  const linhas = parseCSV(texto);
+  S.imp = { nome, plano: planejarImport(linhas) }; S.impRes = '';
+  S.forcaAdm = true; admin();
+}
+async function importarAgora() {
+  const I = S.imp; if (!I || S.impBusy) return;
+  const p = I.plano, destino = S.impUn, glob = $('impGlobal') ? $('impGlobal').checked : true;
+  S.impGlobal = glob; S.impBusy = true; S.forcaAdm = true; admin();
+  const un = glob ? null : destino;
+  try {
+    // 1) tipos e divisões que faltam
+    const usadas = new Set(S.tipos.map(t => t.cor.toLowerCase()));
+    const prox = () => (PALETA.find(([, c]) => !usadas.has(c) && corTxt(c) === '#fff') || PALETA.find(([, c]) => !usadas.has(c)) || PALETA[S.tipos.length % PALETA.length])[1];
+    for (const nome of p.tiposNovos) { const cor = prox(); usadas.add(cor); await api.addTipo(nome, cor); }
+    for (const sg of p.divsNovas) await api.addDiv(sg, '', '#6b7280');
+    const b = await api.base(); Object.assign(S, { un: b.un, niveis: b.niveis, tipos: b.tipos, divs: b.divs });
+    const idTipo = n => S.tipos.find(t => t.nome.toLowerCase() === (n || '').toLowerCase())?.id || null;
+    const idDiv = sg => S.divs.find(d => d.sigla.toUpperCase() === sg)?.id;
+    // 2) o que já existe (para não duplicar)
+    const todas = [...p.ativ.flatMap(x => [x.data, x.ate].filter(Boolean)), ...p.per.flatMap(x => [x.ini, x.fim]), ...p.ori.flatMap(o => [o.ano + '-01-01', o.ano + '-12-31'])].sort();
+    const de = todas[0] || hojeK(), ate = todas[todas.length - 1] || hojeK();
+    const [exEv, exMc] = await Promise.all([api.eventos(de, ate), api.marcos(de, ate)]);
+    const kEv = new Set(exEv.map(e => `${e.data}|${e.titulo.toLowerCase()}|${e.un}`));
+    const novas = p.ativ.filter(x => !kEv.has(`${x.data}|${x.titulo.toLowerCase()}|${destino}`)).map(x => ({
+      id: uid(), un: destino, tipo: idTipo(x.tipoNome), titulo: x.titulo, data: x.data, ate: x.ate, hs: x.hs, ini: x.ini, fim: x.fim,
+      local: '', resp: '', desc: x.desc, serie: null, modal: x.modal, real: '', divs: x.divsSig.map(idDiv).filter(Boolean)
+    }));
+    for (let i = 0; i < novas.length; i += 100) await api.inserir(novas.slice(i, i + 100));
+    const kPer = new Set(exMc.periodos.map(x => `${x.titulo.toLowerCase()}|${x.ini}|${x.un || ''}`));
+    const per = p.per.filter(x => !kPer.has(`${x.titulo.toLowerCase()}|${x.ini}|${un || ''}`)).map(x => ({ ...x, un }));
+    if (per.length) await api.inserirPeriodos(per);
+    const kCom = new Set(exMc.com.map(x => `${x.titulo.toLowerCase()}|${x.mes}|${x.dia}|${x.un || ''}`));
+    const com = p.com.filter(x => !kCom.has(`${x.titulo.toLowerCase()}|${x.mes}|${x.dia}|${un || ''}`)).map(x => ({ ...x, un }));
+    if (com.length) await api.inserirComs(com);
+    const kOri = new Set(exMc.ori.map(x => `${x.texto.toLowerCase()}|${x.ano}|${x.mi}|${x.un || ''}`));
+    const ori = p.ori.filter(x => !kOri.has(`${x.texto.toLowerCase()}|${x.ano}|${x.mi}|${un || ''}`)).map(x => ({ ...x, un }));
+    if (ori.length) await api.inserirOris(ori);
+    S.impRes = `Pronto! Criados: ${novas.length} atividades, ${per.length} períodos, ${com.length} datas anuais, ${ori.length} orientações. Já existiam e foram pulados: ${(p.ativ.length - novas.length) + (p.per.length - per.length) + (p.com.length - com.length) + (p.ori.length - ori.length)}.`;
+    toast('Importação concluída.');
+    S.imp.plano.tiposNovos = new Set(); S.imp.plano.divsNovas = new Set();
+  } catch (e) { toast(msgErro(e), true); S.impRes = ''; }
+  S.impBusy = false; S.forcaAdm = true;
+  await carregar({ base: true });
+}
+function modeloCSV() {
+  const cab = 'registro;titulo;data;data_fim;horario;fim;tipo;divisoes;modalidade;cor;observacoes;ano;mes_ini;mes_fim;marca';
+  const ex = [
+    'atividade;Reunião da célula;2027-03-10;;19:30;21:00;Reunião;JS;presencial;;Levar o caderno;;;;',
+    'atividade;Retiro;2027-03-19;2027-03-21;dia inteiro;;Encontro e evento;DF+JS;;;;;;;',
+    'atividade;Gongyokai;2027-03-28;;a definir;;Daimoku e Gongyo;;online;;;;;;',
+    'periodo;Semana da Juventude;2027-03-01;2027-03-07;;;periodo;;;Âmbar;;;;;',
+    'anual;Fundação do grupo (05/03/1966);2027-03-05;;;;comemorativa;;;;;;;;',
+    'orientacao;Realizar reunião para convidados;;;;;;;;;;2027;3;5;'
+  ];
+  baixar('modelo-importacao.csv', '\ufeff' + [cab, ...ex].join('\r\n'), 'text/csv;charset=utf-8');
+}
+
+async function baixarBackup() {
+  const d = await api.backup();
+  baixar(`nittei-backup-${hojeK()}.json`, JSON.stringify(d, null, 1), 'application/json');
+}
+async function zerarAgora() {
+  if (!isDev() || $('zConf').value !== 'ZERAR') return;
+  const escopo = document.querySelector('input[name=zScope]:checked').value;
+  $('zGo').disabled = true;
+  try {
+    if ($('zBackup').checked) await baixarBackup();
+    await api.zerar(escopo, 'ZERAR');
+    toast(escopo === 'tudo' ? 'Tudo foi apagado.' : 'Conteúdo do calendário apagado.');
+    S.imp = null; S.impRes = '';
+  } catch (e) { toast(msgErro(e), true); }
+  S.forcaAdm = true; await carregar({ base: true });
+}
+
+/* ---- janela de criar/editar tipo ou divisão ---- */
+function abrirIt({ kind, id }) {
+  S.it = { kind, id: id || null };
+  const tipo = kind === 'tipo', x = id ? (tipo ? S.tipos.find(t => t.id === id) : DV(id)) : null;
+  $('itT').textContent = (x ? 'Editar ' : 'Novo ') + (tipo ? 'tipo' : 'divisão');
+  $('itSiglaL').hidden = tipo;
+  $('itSigla').required = !tipo;
+  $('itNomeT').textContent = tipo ? 'Nome' : 'Nome completo (opcional)';
+  $('itNome').required = tipo;
+  $('itNome').placeholder = tipo ? 'Ex.: Celebração' : 'Ex.: Juventude Soka';
+  $('itSigla').value = x && !tipo ? x.sigla : '';
+  $('itNome').value = x ? x.nome : '';
+  setPaleta($('itCor'), x ? x.cor : (tipo ? '#1f5fbf' : '#6b7280'));
+  $('itErro').hidden = true; $('itOk').disabled = false;
+  $('itOk').textContent = x ? 'Salvar' : 'Criar';
+  $('itDlg').showModal(); (tipo ? $('itNome') : $('itSigla')).focus();
+}
+async function enviarIt(e) {
+  e.preventDefault();
+  const { kind, id } = S.it, tipo = kind === 'tipo', cor = getPaleta($('itCor')), nome = $('itNome').value.trim(), sigla = $('itSigla').value.trim();
+  if (tipo ? !nome : !sigla) return;
+  $('itOk').disabled = true; $('itErro').hidden = true;
+  try {
+    if (tipo) await (id ? api.updTipo(id, nome, cor) : api.addTipo(nome, cor));
+    else await (id ? api.updDiv(id, sigla, nome, cor) : api.addDiv(sigla, nome, cor));
+    $('itDlg').close(); toast('Salvo.');
+    S.forcaAdm = true; await carregar({ base: true });
+  } catch (x) { $('itErro').textContent = msgErro(x); $('itErro').hidden = false; }
+  $('itOk').disabled = false;
 }
 
 /* Executa uma ação de administração e recarrega */
@@ -822,6 +1121,8 @@ function atualizaRep() {
   if ([...$('fRep').options].some(o => o.value === v)) $('fRep').value = v; else $('fRep').value = '';
   $('repAteL').hidden = !$('fRep').value;
 }
+const setTipoSel = id => { const r = $('fTipo').querySelector(`input[value="${id}"]`) || $('fTipo').querySelector('input'); if (r) r.checked = true; };
+const getTipoSel = () => $('fTipo').querySelector('input:checked')?.value || '';
 function abrirForm({ ev, data } = {}) {
   const ed = editaveis(); if (!ed.length) return;
   S.form = ev ? { id: ev.id, serie: ev.serie, dataOrig: ev.data } : null;
@@ -829,12 +1130,12 @@ function abrirForm({ ev, data } = {}) {
   $('formErro').hidden = true;
   $('formT').textContent = ev ? 'Editar atividade' : 'Nova atividade';
   $('fUn').innerHTML = opcoesUn(ed, false);
-  $('fTipo').innerHTML = S.tipos.map(t => `<option value="${t.id}">${esc(t.nome)}</option>`).join('') + '<option value="">Sem tipo</option>';
+  $('fTipo').innerHTML = [...S.tipos, { id: '', nome: 'Sem tipo', cor: '#6b7280' }].map(t => `<label class="chk"><input type="radio" name="fTipoR" value="${t.id}"><span><i class="dot" style="background:${esc(t.cor)}"></i>${esc(t.nome)}</span></label>`).join('');
   $('fDivsBox').hidden = !S.divs.length;
   $('fDivs').innerHTML = S.divs.map(d => `<label class="chk"><input type="checkbox" value="${d.id}"><span style="border-color:${esc(d.cor)}">${esc(d.sigla)}</span></label>`).join('');
   const marca = ids => $('fDivs').querySelectorAll('input').forEach(i => { i.checked = ids.includes(i.value); });
   if (ev) {
-    $('fTitulo').value = ev.titulo; $('fUn').value = ev.un; $('fTipo').value = ev.tipo || '';
+    $('fTitulo').value = ev.titulo; $('fUn').value = ev.un; setTipoSel(ev.tipo || '');
     $('fData').value = ev.data; $('fAteData').value = ev.ate || ''; $('fHs').value = ev.hs;
     $('fHora').value = ev.ini || '19:00'; $('fFim').value = ev.fim;
     $('fLocal').value = ev.local; $('fResp').value = ev.resp; $('fDesc').value = ev.desc; $('fModal').value = ev.modal; $('fReal').value = ev.real;
@@ -842,7 +1143,7 @@ function abrirForm({ ev, data } = {}) {
   } else {
     if (S.filtro !== 'all' && pode(S.filtro)) $('fUn').value = S.filtro;
     $('fData').value = data || S.sel; $('fHora').value = '19:00';
-    $('fTipo').value = S.tipos.some(t => t.id === S.ultimoTipo) ? S.ultimoTipo : (S.tipos[0]?.id || '');
+    setTipoSel(S.tipos.some(t => t.id === S.ultimoTipo) ? S.ultimoTipo : (S.tipos[0]?.id || ''));
     if (S.divisao) marca([S.divisao]);
   }
   $('repBox').hidden = !!ev;
@@ -860,7 +1161,7 @@ async function enviarForm(e) {
   const erro = m => { $('formErro').textContent = m; $('formErro').hidden = false; };
   const hs = $('fHs').value;
   const n = {
-    un: $('fUn').value, tipo: $('fTipo').value || null, data: $('fData').value, ate: $('fAteData').value || null, hs,
+    un: $('fUn').value, tipo: getTipoSel() || null, data: $('fData').value, ate: $('fAteData').value || null, hs,
     ini: hs === 'definido' ? $('fHora').value : null, fim: hs === 'definido' ? $('fFim').value : '',
     titulo: $('fTitulo').value.trim(), local: $('fLocal').value.trim(), resp: $('fResp').value.trim(), desc: $('fDesc').value.trim(),
     modal: $('fModal').value, real: $('fReal').value.trim(), divs: [...$('fDivs').querySelectorAll('input:checked')].map(i => i.value)
@@ -1028,10 +1329,15 @@ function bind() {
   $('loginX').onclick = () => $('login').close();
   document.addEventListener('click', e => { const b = e.target.closest('.info'); if (!b) return; e.preventDefault(); e.stopPropagation(); abrirAjuda(b.dataset.ajuda); }, true);
   $('ajudaOk').onclick = () => $('ajuda').close();
+  $('unForm').onsubmit = enviarUn;
+  $('itForm').onsubmit = enviarIt;
+  $('itCancel').onclick = () => $('itDlg').close();
+  $('itDlg').addEventListener('click', e => { if (e.target === $('itDlg')) $('itDlg').close(); });
+  $('unCancel').onclick = () => $('unDlg').close();
+  $('unDlg').addEventListener('click', e => { if (e.target === $('unDlg')) $('unDlg').close(); });
   $('ajuda').addEventListener('click', e => { if (e.target === $('ajuda')) $('ajuda').close(); });
   $('novoDia').onclick = () => { $('dia').close(); abrirForm({ data: S.sel }); };
   $('novo').onclick = () => abrirForm();
-  $('imprimir').onclick = () => window.print();
   $('csv').onclick = csv;
   $('busca').oninput = e => { S.busca = e.target.value; lista(); };
   $('cancelar').onclick = () => $('dlg').close();
@@ -1058,8 +1364,11 @@ function bind() {
   };
 
   $('entrar').onclick = () => abrirLogin('entrar');
-  $('trocarSenha').onclick = () => abrirLogin('nova');
-  $('sair').onclick = async () => { await api.signOut(); if (DEMO) await aposAuth(); };
+  $('conta').onclick = () => { if (S.sessao) { contaInfo(); $('contaDlg').showModal(); } };
+  $('contaX').onclick = () => $('contaDlg').close();
+  $('contaDlg').addEventListener('click', e => { if (e.target === $('contaDlg')) $('contaDlg').close(); });
+  $('trocarSenha').onclick = () => { $('contaDlg').close(); abrirLogin('nova'); };
+  $('sair').onclick = async () => { $('contaDlg').close(); await api.signOut(); if (DEMO) await aposAuth(); };
   $('login').addEventListener('click', async e => {
     const lm = e.target.closest('[data-lm]'); if (lm) return abrirLogin(lm.dataset.lm);
     const dm = e.target.closest('[data-demo]');
@@ -1098,21 +1407,45 @@ function bind() {
     if (sn) { const v = val(`[data-nome-nv="${sn.dataset.svNv}"]`); if (v) acao(() => api.renNivel(sn.dataset.svNv, v), 'Nível salvo.'); return; }
     const dn = e.target.closest('[data-del-nv]');
     if (dn) { if ((await ask('Excluir nível', 'As unidades desse nível ficam sem nível. Continuar?', [{ t: 'Excluir', cls: 'bad' }, { t: 'Cancelar' }])) === 0) acao(() => api.delNivel(dn.dataset.delNv), 'Nível excluído.'); return; }
-    const su = e.target.closest('[data-sv-un]');
-    if (su) { const id = su.dataset.svUn, nome = val(`[data-nome-un="${id}"]`); if (nome) acao(() => api.updUn(id, { nome, nivel: val(`[data-niv-un="${id}"]`), pai: val(`[data-pai-un="${id}"]`) }), 'Unidade salva.'); return; }
+    const ua = e.target.closest('[data-un-add]');
+    if (ua) { abrirUn({ pai: ua.dataset.unAdd || undefined }); return; }
+    const ue = e.target.closest('[data-un-ed]');
+    if (ue) { abrirUn({ id: ue.dataset.unEd }); return; }
     const du = e.target.closest('[data-del-un]');
     if (du) { const u = U(du.dataset.delUn); if ((await ask('Excluir calendário', `Excluir "${u?.nome}" e TODAS as atividades dele? Não dá para desfazer.`, [{ t: 'Excluir tudo', cls: 'bad' }, { t: 'Cancelar' }])) === 0) acao(() => api.delUn(du.dataset.delUn), 'Calendário excluído.', { membros: true }); return; }
-    const st = e.target.closest('[data-sv-tp]');
-    if (st) { const id = st.dataset.svTp, nome = val(`[data-nome-tp="${id}"]`), cor = getPaleta(document.querySelector(`[data-cor="${id}"]`)); if (nome) acao(() => api.updTipo(id, nome, cor), 'Tipo salvo.'); return; }
-    const dt = e.target.closest('[data-del-tp]');
-    if (dt) { if ((await ask('Excluir tipo', 'As atividades desse tipo ficam "Sem tipo". Continuar?', [{ t: 'Excluir', cls: 'bad' }, { t: 'Cancelar' }])) === 0) acao(() => api.delTipo(dt.dataset.delTp), 'Tipo excluído.'); return; }
-    const sd = e.target.closest('[data-sv-dv]');
-    if (sd) { const id = sd.dataset.svDv, sigla = val(`[data-sigla-dv="${id}"]`); if (sigla) acao(() => api.updDiv(id, sigla, val(`[data-nome-dv="${id}"]`), getPaleta(document.querySelector(`[data-cor-dv="${id}"]`))), 'Divisão salva.'); return; }
-    const dd = e.target.closest('[data-del-dv]');
-    if (dd) { if ((await ask('Excluir divisão', 'Ela será removida das atividades. Continuar?', [{ t: 'Excluir', cls: 'bad' }, { t: 'Cancelar' }])) === 0) acao(() => api.delDiv(dd.dataset.delDv), 'Divisão excluída.'); }
+    if (e.target.closest('#zGo')) { zerarAgora(); return; }
+    const dd_ = e.target.closest('[data-dado]');
+    if (dd_) { try { await baixarBackup(); toast('Cópia baixada.'); } catch (x) { toast(msgErro(x), true); } return; }
+    const im = e.target.closest('[data-imp]');
+    if (im) {
+      const k = im.dataset.imp;
+      if (k === 'modelo') modeloCSV();
+      else if (k === 'limpar') { S.imp = null; S.impRes = ''; S.forcaAdm = true; admin(); }
+      else if (k === 'go') importarAgora();
+      else if (k === 'exemplo') {
+        try { const r = await fetch('dados/calendario-2027.csv?v=' + Date.now()); if (!r.ok) throw new Error('HTTP ' + r.status); lerPlano('calendario-2027.csv', await r.text()); }
+        catch (x) { toast('Não foi possível abrir o arquivo do projeto: ' + msgErro(x), true); }
+      }
+      return;
+    }
+    const ia = e.target.closest('[data-it-add]');
+    if (ia) { abrirIt({ kind: ia.dataset.itAdd }); return; }
+    const ie = e.target.closest('[data-it-ed]');
+    if (ie) { const [kind, id] = ie.dataset.itEd.split(':'); abrirIt({ kind, id }); return; }
+    const id_ = e.target.closest('[data-it-del]');
+    if (id_) {
+      const [kind, id] = id_.dataset.itDel.split(':');
+      const tipo = kind === 'tipo';
+      if ((await ask(tipo ? 'Excluir tipo' : 'Excluir divisão', tipo ? 'As atividades desse tipo ficam "Sem tipo". Continuar?' : 'Ela será removida das atividades. Continuar?', [{ t: 'Excluir', cls: 'bad' }, { t: 'Cancelar' }])) === 0) acao(() => tipo ? api.delTipo(id) : api.delDiv(id), tipo ? 'Tipo excluído.' : 'Divisão excluída.');
+      return;
+    }
   });
+  $('permView').addEventListener('input', e => { if (e.target.id === 'zConf') $('zGo').disabled = e.target.value !== 'ZERAR'; });
   $('permView').addEventListener('change', e => {
     const c = e.target;
+    if (c.id === 'impUn') { S.impUn = c.value; return; }
+    if (c.id === 'impGlobal') { S.impGlobal = c.checked; return; }
+    if (c.id === 'impFile') { const f = c.files[0]; if (f) f.text().then(t => lerPlano(f.name, t)); return; }
     if (c.dataset.pm) {
       const m = S.membros.find(x => x.email === c.dataset.pm), un = U(c.dataset.un);
       acao(async () => {
@@ -1126,9 +1459,6 @@ function bind() {
     const f = e.target.id, v = id => $(id)?.value.trim();
     if (f === 'fMembro') acao(() => api.addMembro(v('mEmail').toLowerCase(), v('mNome'), $('mPapel').value, gerarConvite(), expiraEm()), 'Pessoa adicionada. Envie o convite a ela.', { membros: true, base: false });
     else if (f === 'fNivN') acao(() => api.addNivel(v('novoNivel'), S.niveis.length), 'Nível criado.');
-    else if (f === 'fUnN') acao(() => api.addUn(v('novaUn'), $('nUnNivel').value, $('nUnPai').value), 'Unidade criada.');
-    else if (f === 'fTipoN') acao(() => api.addTipo(v('tNome'), getPaleta($('tCor'))), 'Tipo criado.');
-    else if (f === 'fDivN') acao(() => api.addDiv(v('dSigla'), v('dNome'), getPaleta($('dCor'))), 'Divisão criada.');
   });
 
   addEventListener('keydown', e => {

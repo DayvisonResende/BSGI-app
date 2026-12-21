@@ -60,11 +60,12 @@ Entrega técnica: novas colunas/tabelas em `supabase/schema.sql` (sem apagar dad
 
 ---
 
-## Fase 3 — Carga do ano 2027 🔜 ⏳
+## Fase 3 — Carga do ano 2027 ✅ (transcrito e importador pronto; falta importar no Supabase real e confirmar as dúvidas)
 - Transcrever o PDF de 2027 para o banco, já no modelo das fases 1 e 2.
 - Corrigir na entrada o que a folha tem de inconsistente: dia da semana faltando ou errado, "13 a 19" contra "14 a 20 de dezembro", horários sem atividade (4 e 10 de agosto), erros de digitação.
 - Lista de dúvidas encontradas na transcrição para as líderes confirmarem.
-- 💡 Ferramenta **"Importar planilha"** (CSV/Excel) e **"Copiar ano anterior"**, para os próximos anos não precisarem de digitação.
+- ✅ **Importar planilha** (CSV): Admin → Importar, com pré-visualização e sem duplicar. Transcrição em `dados/calendario-2027.csv`; dúvidas em `dados/LEIA-ME-2027.md`.
+- 💡 "Copiar ano anterior" (falta).
 
 **Depende de (⏳):** fases 1 e 2 e a confirmação dos dados.
 
@@ -106,6 +107,21 @@ Objetivo: as líderes geram a folha do mês **direto do app**, sem refazer a pla
 - Calendário de cada cidade herda as atividades dos níveis de cima.
 
 ---
+
+## 💤 Ideia em espera — Fotos estilo Instagram (NÃO iniciada)
+Pedido: pessoas com conta tiram/postam fotos para mostrar como foi a atividade; foto comprimida ao máximo; apagadas sozinhas após 2 meses.
+
+Decisões pendentes (retomar quando o projeto voltar):
+- **Quem pode VER as fotos?** Recomendado: só quem tem conta (são fotos de pessoas, possivelmente jovens; LGPD). Define se o bucket é privado ou público.
+- **"Excluir a original grande":** um site não apaga a foto da galeria do celular. O que dá para garantir é que a original **nunca é enviada**: só a versão comprimida sobe, e o servidor recusa arquivos grandes.
+
+O que já foi levantado:
+- Compressão no próprio celular (redimensionar ~1280 px, WebP com queda de qualidade até o alvo de tamanho; JPEG se o aparelho não gerar WebP). Re-codificar também remove EXIF/GPS.
+- O Supabase **não deixa apagar arquivos do Storage por SQL** (deixa arquivo órfão); a limpeza precisa passar pela API do Storage. Caminho: `pg_cron` + `pg_net` chamando uma Edge Function que apaga o que passou de 2 meses. Além disso, o feed sempre filtra `expira_em > agora`, para valer mesmo se a limpeza atrasar.
+- Bucket criado por SQL, com limite de tamanho e tipos permitidos (é o que força "só comprimida").
+- Cada pessoa só envia para a própria pasta; autor ou administrador pode apagar.
+- Navegação: a barra de baixo do celular já tem 5 itens para administradores; "Fotos" exigiria um menu "Mais".
+- Conferir no site do Supabase os limites atuais de armazenamento e de tráfego do plano gratuito antes de fixar o tamanho-alvo.
 
 ## Informações que estão faltando
 | # | O quê | Usado na fase |

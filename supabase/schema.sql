@@ -45,7 +45,8 @@
 --      em projeto novo quanto em um que já tinha dados.
 --    • Versão 3  (MIGRAÇÃO v3): conta DEV de manutenção (invisível).
 --    • Versão 4  (MIGRAÇÃO v4): convites para criar contas pelo app.
---    Novas mudanças no banco devem entrar como "MIGRAÇÃO v5" etc.,
+--    • Versão 5  (MIGRAÇÃO v5): zerar dados (somente DEV).
+--    Novas mudanças no banco devem entrar como "MIGRAÇÃO v6" etc.,
 --    no fim do arquivo (antes de ADMINISTRADOR).
 --
 --  SEGURANÇA: a chave "anon" pode ficar no front-end porque todas as
@@ -545,6 +546,44 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.membros_com_conta() from public, anon;
 grant execute on function public.membros_com_conta() to authenticated;
+
+-- =====================================================================
+--  MIGRAÇÃO v5 — zerar dados (SOMENTE conta DEV)
+--  A função confere no banco se quem chamou é DEV, então nem um
+--  administrador comum nem alguém mexendo no navegador consegue usá-la.
+--  Escopo 'conteudo': atividades, períodos/feriados, datas anuais e orientações.
+--  Escopo 'tudo'    : o de cima + unidades, níveis, tipos e divisões.
+--  NUNCA apaga pessoas (membros) nem contas de login.
+--  Obs.: rodar este arquivo de novo recria tipos, a unidade "Sede" e os
+--  feriados padrão se as tabelas estiverem vazias.
+-- =====================================================================
+create or replace function public.zerar_dados(escopo text, confirmacao text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_dev() then
+    raise exception 'Apenas a conta DEV pode zerar os dados.';
+  end if;
+  if confirmacao is distinct from 'ZERAR' then
+    raise exception 'Confirmação inválida.';
+  end if;
+  if escopo not in ('conteudo', 'tudo') then
+    raise exception 'Escopo inválido.';
+  end if;
+
+  delete from public.atividades    where true;
+  delete from public.periodos      where true;
+  delete from public.comemorativas where true;
+  delete from public.orientacoes   where true;
+  if escopo = 'tudo' then
+    delete from public.permissoes where true;
+    delete from public.unidades   where true;
+    delete from public.niveis     where true;
+    delete from public.divisoes   where true;
+    delete from public.tipos      where true;
+  end if;
+end $$;
+revoke all on function public.zerar_dados(text, text) from public, anon;
+grant execute on function public.zerar_dados(text, text) to authenticated;
 
 -- ---------- ADMINISTRADOR --------------------------------------------
 -- >>> TROQUE pelo SEU e-mail. Depois crie a conta no app com este mesmo e-mail. <<<
