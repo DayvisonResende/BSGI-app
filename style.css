@@ -321,3 +321,40 @@ h3 .info{margin-left:2px}
 summary .info{margin-left:4px}
 @media(max-width:700px){.nav .info{width:36px;min-height:36px}.unit .info{margin-left:0}}
 @media print{.info{display:none!important}}
+.lt small{margin-left:4px}
+
+/* ===== paleta de cores ===== */
+.paleta{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row .paleta{flex:1 1 100%;order:9;padding-top:4px}
+.pal{position:relative;display:inline-block;cursor:pointer}
+.pal input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}
+.pal span{display:block;width:36px;height:36px;border-radius:10px;box-shadow:inset 0 0 0 1px #0003;position:relative;transition:transform .1s}
+.pal:hover span{transform:scale(1.08)}
+.pal input:checked+span{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--ink)}
+.pal input:checked+span::after{content:'';position:absolute;left:50%;top:46%;width:14px;height:8px;border-left:3px solid var(--ck,#fff);border-bottom:3px solid var(--ck,#fff);transform:translate(-50%,-50%) rotate(-45deg)}
+.pal input:focus-visible+span{outline:3px solid var(--gold);outline-offset:4px}
+.fld .paleta{padding:6px 0}
+@media(max-width:700px){.pal span{width:40px;height:40px}}
+
+/* ===== ajustes de celular (v12) ===== */
+.nav .info{width:32px;min-height:32px;border:0;background:transparent;color:var(--acc);padding:0;border-radius:50%}
+.admbtns button{display:inline-flex;align-items:center;gap:4px}
+.admbtns .material-symbols-outlined{font-size:20px}
+@media(max-width:700px){
+  /* "Nova atividade" volta para a linha de botões, em vez de flutuar sobre o calendário */
+  #novo{position:static;box-shadow:none;background:var(--head);border-color:var(--head);color:#fff;min-height:44px;border-radius:10px;padding:0 14px;z-index:auto;flex:none}
+  .nav .info{width:34px;min-height:34px;border:0;background:transparent}
+  /* faixa amarela compacta */
+  .adm .wrap{padding-block:4px;gap:8px;flex-wrap:nowrap}
+  #admTxt{flex:1;min-width:0;font-size:13px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .admbtns{flex:none;flex-wrap:nowrap}
+  .admbtns button{width:40px;min-height:40px;padding:0;justify-content:center;border-radius:10px}
+  .admbtns .lbl{display:none}
+  .admbtns .material-symbols-outlined{font-size:22px}
+}
+
+.nav .info .material-symbols-outlined{font-size:22px}
+@media(max-width:700px){
+  .unit select#unidade{flex:1 1 calc(100% - 50px)}
+  .unit .info{margin:0}
+}

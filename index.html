@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400..700,0..1,0&display=block">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 
@@ -30,7 +30,7 @@
   </div>
 </header>
 <div class="adm" id="admBar" hidden>
-  <div class="wrap"><span id="admTxt"></span><span class="admbtns"><button id="trocarSenha" hidden>Trocar senha</button><button id="sair">Sair</button></span></div>
+  <div class="wrap"><span id="admTxt"></span><span class="admbtns"><button id="trocarSenha" hidden aria-label="Trocar senha" title="Trocar senha"><span class="material-symbols-outlined" aria-hidden="true">key</span><span class="lbl"> Trocar senha</span></button><button id="sair" aria-label="Sair" title="Sair"><span class="material-symbols-outlined" aria-hidden="true">logout</span><span class="lbl"> Sair</span></button></span></div>
 </div>
 <div class="demo" id="demoBar" hidden>
   <div class="wrap">Modo demonstração: os dados ficam só neste navegador. Para usar de verdade, preencha o arquivo <b>config.js</b> com os dados do Supabase.</div>
@@ -40,9 +40,9 @@
 <div id="agenda">
   <div class="unit">
     <label for="unidade">Calendário de:</label>
-    <select id="unidade"></select>
+    <select id="unidade"></select><button type="button" class="info" id="infoFiltros" data-ajuda="filtros" aria-label="O que é isto?" title="O que é isto?"><span class="material-symbols-outlined" aria-hidden="true">info</span></button>
     <select id="divisao" aria-label="Filtrar por divisão"></select>
-    <span class="tag" id="podeTag"></span><button type="button" class="info" data-ajuda="filtros" aria-label="O que é isto?" title="O que é isto?"><span class="material-symbols-outlined" aria-hidden="true">info</span></button>
+    <span class="tag" id="podeTag"></span>
     <label class="ck mini" id="abaixoL"><input type="checkbox" id="abaixo"><span>Incluir também as unidades abaixo</span></label>
   </div>
   <div class="bar">
@@ -100,7 +100,7 @@
   <form class="mform" id="fPer">
     <input type="hidden" id="pId">
     <div class="row"><input id="pTitulo" required maxlength="120" placeholder="Nome (ex.: Semana da Juventude Soka)"><select id="pCat" aria-label="Categoria"><option value="periodo">Período</option><option value="feriado">Feriado / Dia da Família</option></select></div>
-    <div class="row"><label class="fld">De<input id="pIni" type="date" required></label><label class="fld">Até<input id="pFim" type="date" required></label><label class="fld">Cor<input id="pCor" type="color" value="#f2b300"></label></div>
+    <div class="row"><label class="fld">De<input id="pIni" type="date" required></label><label class="fld">Até<input id="pFim" type="date" required></label><div class="fld grow"><span class="lt">Cor <button type="button" class="info" data-ajuda="paleta" aria-label="O que é isto?" title="O que é isto?"><span class="material-symbols-outlined" aria-hidden="true">info</span></button></span><div class="paleta" id="pCor" role="radiogroup" aria-label="Cor"></div></div></div>
     <div class="row"><label class="fld grow"><span class="lt">Vale para<button type="button" class="info" data-ajuda="m_vale" aria-label="O que é isto?" title="O que é isto?"><span class="material-symbols-outlined" aria-hidden="true">info</span></button></span><select id="pUn"></select></label></div>
     <div class="row"><button class="btn main" id="pOk">Adicionar período</button><button type="button" class="btn" id="pCancel" hidden>Cancelar edição</button></div>
   </form>
@@ -216,7 +216,7 @@
 </dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=10"></script>
-<script src="app.js?v=10"></script>
+<script src="config.js?v=14"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>

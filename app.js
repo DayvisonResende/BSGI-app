@@ -48,6 +48,7 @@ const AJUDA = {
   a_unidades: ['Calendários (unidades)', 'Cada unidade é um calendário. Em "dentro de", escolha em qual unidade ela fica.\n\nQuem está embaixo enxerga também as atividades das unidades acima.\n\nExcluir uma unidade apaga as atividades dela, e só é possível se não houver unidades dentro dela.'],
   a_tipos: ['Tipos de atividade', 'Categoria da atividade com uma cor (ex.: Celebração, Reunião). Aparece na legenda do calendário.'],
   a_divisoes: ['Divisões', 'Etiquetas de público (ex.: DF, DS, JS). Uma atividade pode ter várias; sem nenhuma, vale para todos. Quem vê o calendário pode filtrar por divisão.'],
+  paleta: ['Paleta de cores', 'Cores padronizadas para o calendário ficar uniforme. A cor escolhida aparece nas faixas de período, nos tipos de atividade e nas etiquetas das divisões.\n\nSe um item antigo tiver uma cor fora da paleta, ela aparece como "Cor atual" até você escolher uma da paleta.'],
   login_convite: ['Código do convite', 'O código veio na mensagem de convite que o administrador enviou. Use o mesmo e-mail que ele cadastrou.\n\nVale 7 dias e só pode ser usado uma vez.']
 };
 function abrirAjuda(k) {
@@ -56,6 +57,18 @@ function abrirAjuda(k) {
   if (!$('ajuda').open) $('ajuda').showModal();
   $('ajudaOk').focus();
 }
+/* Paleta padrão de cores (use sempre estas, para o calendário ficar uniforme) */
+const PALETA = [['Azul', '#1f5fbf'], ['Azul-céu', '#0ea5e9'], ['Turquesa', '#0d9488'], ['Verde', '#2e7d32'], ['Lima', '#84cc16'], ['Amarelo', '#ffe600'], ['Dourado', '#f2b300'], ['Âmbar', '#fbbf24'],
+  ['Laranja', '#d35400'], ['Vermelho', '#c0392b'], ['Rosa', '#db2777'], ['Roxo', '#7b3fb2'], ['Mostarda', '#8a6d00'], ['Cinza', '#6b7280'], ['Grafite', '#4b5563'], ['Cinza-claro', '#cbd5e1']];
+const corTxt = c => { const n = parseInt(c.slice(1), 16); return ((0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255) > 0.62 ? '#1d1600' : '#fff'; };
+function paletaHtml(name, valor) {
+  valor = (valor || '').toLowerCase();
+  const lista = !valor || PALETA.some(([, c]) => c === valor) ? PALETA : [...PALETA, ['Cor atual (fora da paleta)', valor]];
+  const sel = valor || PALETA[0][1];
+  return lista.map(([n, c]) => `<label class="pal"><input type="radio" name="${name}" value="${c}" aria-label="${n}" ${c === sel ? 'checked' : ''}><span style="background:${c};--ck:${corTxt(c)}" title="${n}"></span></label>`).join('');
+}
+const setPaleta = (el, valor) => { el.innerHTML = paletaHtml(el.id || 'pal', valor); };
+const getPaleta = el => el?.querySelector('input:checked')?.value || PALETA[0][1];
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id' + Date.now() + Math.random().toString(16).slice(2));
 const hojeK = () => key(new Date());
 const gerarConvite = () => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return [...crypto.getRandomValues(new Uint8Array(8))].map(x => A[x % 32]).join(''); };
@@ -533,7 +546,7 @@ function render() {
   $('entrar').hidden = logado;
   $('trocarSenha').hidden = DEMO || !logado;
   $('admBar').hidden = !logado;
-  if (logado) $('admTxt').textContent = S.me ? `${S.me.nome} · ${acesso(S.me)}` : `${S.sessao.email} · ainda sem acesso de edição (peça ao administrador para liberar este e-mail)`;
+  if (logado) { const t = S.me ? (S.me.papel === 'dev' ? acesso(S.me) : `${S.me.nome} · ${acesso(S.me)}`) : `${S.sessao.email} · ainda sem acesso de edição (peça ao administrador para liberar este e-mail)`; $('admTxt').textContent = t; $('admTxt').title = t; }
 
   const agenda = ['cal', 'list', 'prox'].includes(S.view);
   $('agenda').hidden = !agenda;
@@ -692,14 +705,14 @@ function marcos() {
 }
 
 function limparMarco(f, id, ok, rot) {
-  $(f).reset(); $(id).value = ''; $(ok).textContent = rot; $(id === 'pId' ? 'pCancel' : id === 'cId' ? 'cCancel' : 'oCancel').hidden = true;
+  $(f).reset(); if (f === 'fPer') setPaleta($('pCor'), '#f2b300'); $(id).value = ''; $(ok).textContent = rot; $(id === 'pId' ? 'pCancel' : id === 'cId' ? 'cCancel' : 'oCancel').hidden = true;
 }
 async function salvarMarco(tipo, e) {
   e.preventDefault();
   const sub = e.submitter; if (sub) sub.disabled = true;
   try {
     if (tipo === 'p') {
-      const p = { un: $('pUn').value || null, titulo: $('pTitulo').value.trim(), cat: $('pCat').value, ini: $('pIni').value, fim: $('pFim').value, cor: $('pCor').value };
+      const p = { un: $('pUn').value || null, titulo: $('pTitulo').value.trim(), cat: $('pCat').value, ini: $('pIni').value, fim: $('pFim').value, cor: getPaleta($('pCor')) };
       if (p.fim < p.ini) throw new Error('A data final precisa ser depois da inicial.');
       if (!isAdm() && !p.un) throw new Error('Escolha um calendário.');
       if ($('pId').value) await api.updPeriodo($('pId').value, p); else await api.addPeriodo(p);
@@ -723,7 +736,7 @@ async function salvarMarco(tipo, e) {
 function editarMarco(tipo, id) {
   if (tipo === 'p') {
     const p = S.periodos.find(x => x.id === id); if (!p) return;
-    $('pId').value = id; $('pTitulo').value = p.titulo; $('pCat').value = p.cat; $('pIni').value = p.ini; $('pFim').value = p.fim; $('pCor').value = p.cor; $('pUn').value = p.un || '';
+    $('pId').value = id; $('pTitulo').value = p.titulo; $('pCat').value = p.cat; $('pIni').value = p.ini; $('pFim').value = p.fim; setPaleta($('pCor'), p.cor); $('pUn').value = p.un || '';
     $('pOk').textContent = 'Salvar alterações'; $('pCancel').hidden = false; $('fPer').scrollIntoView({ block: 'center' }); $('pTitulo').focus();
   } else if (tipo === 'c') {
     const c = S.com.find(x => x.id === id); if (!c) return;
@@ -786,12 +799,12 @@ async function admin() {
   } else {
     B.innerHTML = `<h3 style="margin-top:0">Tipos de atividade ${inf('a_tipos')}</h3>
     <p class="hint" style="display:block">Cada tipo tem uma cor. As atividades aparecem no calendário com essa cor.</p>
-    <div class="list">${S.tipos.map(t => `<div class="row"><input type="color" data-cor="${t.id}" value="${esc(t.cor)}" aria-label="Cor"><input data-nome-tp="${t.id}" value="${esc(t.nome)}" maxlength="40" aria-label="Nome"><button class="btn" data-sv-tp="${t.id}">Salvar</button><button class="btn bad" data-del-tp="${t.id}">Excluir</button></div>`).join('')}</div>
-    <form class="row" id="fTipoN" style="margin-top:10px"><input type="color" id="tCor" value="#1f5fbf" aria-label="Cor"><input id="tNome" required maxlength="40" placeholder="Novo tipo"><button class="btn main">Criar tipo</button></form>
+    <div class="list">${S.tipos.map(t => `<div class="row"><input data-nome-tp="${t.id}" value="${esc(t.nome)}" maxlength="40" aria-label="Nome"><button class="btn" data-sv-tp="${t.id}">Salvar</button><button class="btn bad" data-del-tp="${t.id}">Excluir</button><div class="paleta" data-cor="${t.id}" role="radiogroup" aria-label="Cor">${paletaHtml('cor-tp-' + t.id, t.cor)}</div></div>`).join('')}</div>
+    <form class="row" id="fTipoN" style="margin-top:10px"><input id="tNome" required maxlength="40" placeholder="Novo tipo"><button class="btn main">Criar tipo</button><div class="paleta" id="tCor" role="radiogroup" aria-label="Cor">${paletaHtml('tCor', '#1f5fbf')}</div></form>
     <h3>Divisões ${inf('a_divisoes')}</h3>
     <p class="hint" style="display:block">Etiquetas de público (ex.: DF, JS). Uma atividade pode ter várias; sem nenhuma, vale para todos.</p>
-    <div class="list">${S.divs.map(d => `<div class="row"><input type="color" data-cor-dv="${d.id}" value="${esc(d.cor)}" aria-label="Cor"><input data-sigla-dv="${d.id}" value="${esc(d.sigla)}" maxlength="12" style="flex:0 1 110px" aria-label="Sigla"><input data-nome-dv="${d.id}" value="${esc(d.nome)}" maxlength="60" placeholder="Nome completo (opcional)" aria-label="Nome"><button class="btn" data-sv-dv="${d.id}">Salvar</button><button class="btn bad" data-del-dv="${d.id}">Excluir</button></div>`).join('') || '<p class="empty">Nenhuma divisão ainda.</p>'}</div>
-    <form class="row" id="fDivN" style="margin-top:10px"><input type="color" id="dCor" value="#6b7280" aria-label="Cor"><input id="dSigla" required maxlength="12" placeholder="Sigla (ex.: JS)" style="flex:0 1 130px"><input id="dNome" maxlength="60" placeholder="Nome completo (opcional)"><button class="btn main">Criar divisão</button></form>`;
+    <div class="list">${S.divs.map(d => `<div class="row"><input data-sigla-dv="${d.id}" value="${esc(d.sigla)}" maxlength="12" style="flex:0 1 110px" aria-label="Sigla"><input data-nome-dv="${d.id}" value="${esc(d.nome)}" maxlength="60" placeholder="Nome completo (opcional)" aria-label="Nome"><button class="btn" data-sv-dv="${d.id}">Salvar</button><button class="btn bad" data-del-dv="${d.id}">Excluir</button><div class="paleta" data-cor-dv="${d.id}" role="radiogroup" aria-label="Cor">${paletaHtml('cor-dv-' + d.id, d.cor)}</div></div>`).join('') || '<p class="empty">Nenhuma divisão ainda.</p>'}</div>
+    <form class="row" id="fDivN" style="margin-top:10px"><input id="dSigla" required maxlength="12" placeholder="Sigla (ex.: JS)" style="flex:0 1 130px"><input id="dNome" maxlength="60" placeholder="Nome completo (opcional)"><button class="btn main">Criar divisão</button><div class="paleta" id="dCor" role="radiogroup" aria-label="Cor">${paletaHtml('dCor', '#6b7280')}</div></form>`;
   }
 }
 
@@ -1090,11 +1103,11 @@ function bind() {
     const du = e.target.closest('[data-del-un]');
     if (du) { const u = U(du.dataset.delUn); if ((await ask('Excluir calendário', `Excluir "${u?.nome}" e TODAS as atividades dele? Não dá para desfazer.`, [{ t: 'Excluir tudo', cls: 'bad' }, { t: 'Cancelar' }])) === 0) acao(() => api.delUn(du.dataset.delUn), 'Calendário excluído.', { membros: true }); return; }
     const st = e.target.closest('[data-sv-tp]');
-    if (st) { const id = st.dataset.svTp, nome = val(`[data-nome-tp="${id}"]`), cor = val(`[data-cor="${id}"]`); if (nome) acao(() => api.updTipo(id, nome, cor), 'Tipo salvo.'); return; }
+    if (st) { const id = st.dataset.svTp, nome = val(`[data-nome-tp="${id}"]`), cor = getPaleta(document.querySelector(`[data-cor="${id}"]`)); if (nome) acao(() => api.updTipo(id, nome, cor), 'Tipo salvo.'); return; }
     const dt = e.target.closest('[data-del-tp]');
     if (dt) { if ((await ask('Excluir tipo', 'As atividades desse tipo ficam "Sem tipo". Continuar?', [{ t: 'Excluir', cls: 'bad' }, { t: 'Cancelar' }])) === 0) acao(() => api.delTipo(dt.dataset.delTp), 'Tipo excluído.'); return; }
     const sd = e.target.closest('[data-sv-dv]');
-    if (sd) { const id = sd.dataset.svDv, sigla = val(`[data-sigla-dv="${id}"]`); if (sigla) acao(() => api.updDiv(id, sigla, val(`[data-nome-dv="${id}"]`), val(`[data-cor-dv="${id}"]`)), 'Divisão salva.'); return; }
+    if (sd) { const id = sd.dataset.svDv, sigla = val(`[data-sigla-dv="${id}"]`); if (sigla) acao(() => api.updDiv(id, sigla, val(`[data-nome-dv="${id}"]`), getPaleta(document.querySelector(`[data-cor-dv="${id}"]`))), 'Divisão salva.'); return; }
     const dd = e.target.closest('[data-del-dv]');
     if (dd) { if ((await ask('Excluir divisão', 'Ela será removida das atividades. Continuar?', [{ t: 'Excluir', cls: 'bad' }, { t: 'Cancelar' }])) === 0) acao(() => api.delDiv(dd.dataset.delDv), 'Divisão excluída.'); }
   });
@@ -1114,8 +1127,8 @@ function bind() {
     if (f === 'fMembro') acao(() => api.addMembro(v('mEmail').toLowerCase(), v('mNome'), $('mPapel').value, gerarConvite(), expiraEm()), 'Pessoa adicionada. Envie o convite a ela.', { membros: true, base: false });
     else if (f === 'fNivN') acao(() => api.addNivel(v('novoNivel'), S.niveis.length), 'Nível criado.');
     else if (f === 'fUnN') acao(() => api.addUn(v('novaUn'), $('nUnNivel').value, $('nUnPai').value), 'Unidade criada.');
-    else if (f === 'fTipoN') acao(() => api.addTipo(v('tNome'), $('tCor').value), 'Tipo criado.');
-    else if (f === 'fDivN') acao(() => api.addDiv(v('dSigla'), v('dNome'), $('dCor').value), 'Divisão criada.');
+    else if (f === 'fTipoN') acao(() => api.addTipo(v('tNome'), getPaleta($('tCor'))), 'Tipo criado.');
+    else if (f === 'fDivN') acao(() => api.addDiv(v('dSigla'), v('dNome'), getPaleta($('dCor'))), 'Divisão criada.');
   });
 
   addEventListener('keydown', e => {
@@ -1131,6 +1144,7 @@ async function iniciar() {
   if (tema) document.documentElement.dataset.theme = tema;
   bind();
   $('fRep').innerHTML = opcoesRep(hojeK());
+  setPaleta($('pCor'), '#f2b300');
   render();
   if (!DEMO) {
     api.onAuth(async (ev, s) => {
