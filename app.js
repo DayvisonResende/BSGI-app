@@ -11,6 +11,7 @@ const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','ag
 const MES3 = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 const DIAS = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
 const DIAS_LONGO = ['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
+const GRUPOS_HIST = { todos: null, atividades: ['atividades'], marcos: ['periodos', 'comemorativas', 'orientacoes'], estrutura: ['unidades', 'niveis', 'tipos', 'divisoes'] };
 const MODAL = { presencial: 'Presencial', online: 'Online', hibrido: 'Presencial e online' };
 const pad = n => String(n).padStart(2, '0');
 const key = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -48,9 +49,13 @@ const AJUDA = {
   a_unidades: ['Calendários (unidades)', 'Cada item é um calendário da organização.\n\n• "Adicionar dentro" cria uma unidade dentro daquela (ex.: um bloco dentro de um distrito).\n• O lápis edita o nome, o nível ou muda de lugar.\n• Quem está dentro enxerga também as atividades das unidades de cima.\n• Excluir apaga as atividades da unidade, e só é possível se não houver nada dentro dela.'],
   a_tipos: ['Tipos de atividade', 'Categoria da atividade com uma cor (ex.: Celebração, Reunião). Aparece na legenda do calendário.'],
   a_divisoes: ['Divisões', 'Etiquetas de público (ex.: DF, DS, JS). Uma atividade pode ter várias; sem nenhuma, vale para todos. Quem vê o calendário pode filtrar por divisão.'],
-  a_importar: ['Importar planilha', 'Cadastra de uma vez um calendário inteiro a partir de um arquivo CSV (Excel ou Planilhas Google "Salvar como CSV").\n\n1) Escolha o calendário de destino.\n2) Escolha o arquivo (ou use o calendário 2027 do projeto).\n3) Confira a pré-visualização: nada é gravado até você clicar em Importar.\n\nO que já existe (mesma data e nome) é pulado, então dá para importar de novo sem duplicar.\n\nO arquivo-modelo mostra as colunas e como preencher.'],
+  a_importar: ['Importar planilha', 'Cadastra de uma vez um calendário inteiro a partir de um arquivo CSV (Excel ou Planilhas Google "Salvar como CSV").\n\n1) Escolha o calendário de destino.\n2) Escolha o arquivo (ou use o calendário 2027 do projeto).\n3) Confira a pré-visualização: nada é gravado até você clicar em Importar.\n\nO que já existe (mesma data e nome) é pulado, então dá para importar de novo sem duplicar.\n\nO arquivo-modelo mostra as colunas e como preencher.\n\nOs nomes das colunas são flexíveis: "Atividade", "Data", "Início", "Local", "Responsável", "Calendário"... são reconhecidos. Sem a coluna "registro", cada linha é uma atividade. Vale também o arquivo que o botão "Baixar planilha" da Lista gera.'],
   a_backup: ['Cópia de segurança', 'Baixa um arquivo (.json) com todo o conteúdo do calendário: unidades, níveis, tipos, divisões, atividades, períodos, datas anuais e orientações.\n\nNão inclui pessoas, e-mails nem senhas. Guarde o arquivo num lugar seguro.'],
   a_zerar: ['Zona de perigo (somente DEV)', 'Apaga dados do app e NÃO dá para desfazer, a não ser que você tenha a cópia de segurança.\n\n• "Só o conteúdo": apaga atividades, períodos, feriados, datas anuais e orientações. Mantém a estrutura, os tipos e as pessoas.\n• "Tudo": apaga também unidades, níveis, tipos e divisões.\n\nNunca apaga as pessoas cadastradas nem as contas de login. Só a conta DEV consegue, e o banco também confere isso.'],
+  a_copiar: ['Copiar um ano para outro', 'Cria o calendário de um ano novo a partir de um ano que já existe.\n\n• Atividades: copia todas, mantendo horário, local, tipo e divisões.\n• Períodos: semanas, recesso etc. Feriados não são copiados (mudam de data); cadastre os do ano novo em Marcos.\n• Orientações: copia os textos para o ano novo.\n\n"Mesmo dia da semana" mantém, por exemplo, a reunião de quarta-feira em uma quarta-feira. O que já existir no ano novo é pulado, então dá para copiar de novo sem duplicar. Depois confira e ajuste o que mudou.'],
+  instalar_ios: ['Instalar no iPhone / iPad', 'No Safari:\n\n1) Toque no botão Compartilhar (quadrado com a seta para cima).\n2) Role e toque em "Adicionar à Tela de Início".\n3) Toque em Adicionar.\n\nO Nittei passa a abrir como um aplicativo, com o ícone na tela inicial. Precisa de internet para mostrar o calendário.'],
+  a_historico: ['Histórico de alterações', 'Mostra quem criou, alterou ou excluiu atividades, marcos e a estrutura, e quando.\n\nPara alterações, aparece o que mudou (antes → depois). Só administradores veem. Registros com mais de 1 ano são apagados sozinhos.\n\nO que foi feito pela manutenção do sistema aparece como "Manutenção do sistema".'],
+  a_folha: ['Folha mensal em PDF', 'Monta sozinha a folha do mês, no mesmo desenho da planilha: uma linha por dia, faixas coloridas para os períodos, feriados em amarelo e, no rodapé, as orientações e as datas especiais.\n\nEscolha o calendário (e se inclui o que está dentro dele), a divisão, o mês ou o ano inteiro. Ela abre numa nova aba: toque em "Imprimir / Salvar como PDF" e escolha "Salvar como PDF" para guardar ou enviar pelo WhatsApp.\n\nSe nada abrir, permita pop-ups para este site.'],
   paleta: ['Paleta de cores', 'Cores padronizadas para o calendário ficar uniforme. A cor escolhida aparece nas faixas de período, nos tipos de atividade e nas etiquetas das divisões.\n\nSe um item antigo tiver uma cor fora da paleta, ela aparece como "Cor atual" até você escolher uma da paleta.'],
   login_convite: ['Código do convite', 'O código veio na mensagem de convite que o administrador enviou. Use o mesmo e-mail que ele cadastrou.\n\nVale 7 dias e só pode ser usado uma vez.']
 };
@@ -75,6 +80,7 @@ const getPaleta = el => el?.querySelector('input:checked')?.value || PALETA[0][1
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id' + Date.now() + Math.random().toString(16).slice(2));
 const hojeK = () => key(new Date());
 const gerarConvite = () => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return [...crypto.getRandomValues(new Uint8Array(8))].map(x => A[x % 32]).join(''); };
+const gerarSenha = () => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return [...crypto.getRandomValues(new Uint8Array(10))].map(x => A[x % 32]).join(''); };
 const expiraEm = () => new Date(Date.now() + 7 * 864e5).toISOString();
 const fmtConvite = c => (c || '').length === 8 ? c.slice(0, 4) + '-' + c.slice(4) : (c || '');
 const conviteAtivo = m => !!m.convite && (!m.expira || new Date(m.expira) > new Date());
@@ -236,7 +242,7 @@ function sbApi() {
         ori: o.map(x => ({ id: x.id, un: x.unidade_id, texto: x.texto, ano: x.ano, mi: x.mes_ini, mf: x.mes_fim }))
       };
     },
-    async session() { const { data } = await sb.auth.getSession(); return data.session ? { email: data.session.user.email.toLowerCase() } : null; },
+    async session() { const { data } = await sb.auth.getSession(); return data.session ? { email: data.session.user.email.toLowerCase(), trocar: !!data.session.user.user_metadata?.trocar_senha } : null; },
     onAuth(cb) { sb.auth.onAuthStateChange((ev, s) => cb(ev, s ? { email: s.user.email.toLowerCase() } : null)); },
     async signIn(email, senha) { ok(await sb.auth.signInWithPassword({ email, password: senha })); },
     async signUp(email, senha, convite) {
@@ -244,7 +250,8 @@ function sbApi() {
       return !!d.session;
     },
     async reset(email) { ok(await sb.auth.resetPasswordForEmail(email, { redirectTo: location.href.split('#')[0] })); },
-    async novaSenha(senha) { ok(await sb.auth.updateUser({ password: senha })); },
+    async novaSenha(senha) { ok(await sb.auth.updateUser({ password: senha, data: { trocar_senha: false } })); },
+    async redefinirSenha(email, senha) { ok(await sb.rpc('redefinir_senha', { alvo: email, nova: senha })); },
     async signOut() { await sb.auth.signOut(); },
     async eu(email) {
       const m = ok(await sb.from('membros').select('*').eq('email', email).maybeSingle());
@@ -260,6 +267,11 @@ function sbApi() {
         out[t] = rows;
       }
       return out;
+    },
+    async historico({ de = 0, n = 50, grupo = 'todos' } = {}) {
+      let q = sb.from('historico').select('*').order('criado_em', { ascending: false }).order('id', { ascending: false }).range(de, de + n - 1);
+      const g = GRUPOS_HIST[grupo]; if (g) q = q.in('tabela', g);
+      return ok(await q);
     },
     async zerar(escopo, confirmacao) { ok(await sb.rpc('zerar_dados', { escopo, confirmacao })); },
     async inserir(lista) { ok(await sb.from('atividades').insert(lista.map(appToDb))); },
@@ -381,6 +393,12 @@ function demoApi() {
   const save = () => store.set(K, D);
   const cp = x => JSON.parse(JSON.stringify(x));
   const em = e => D.membros.find(m => m.email === e);
+  const COL = { un: 'unidade_id', tipo: 'tipo_id', ini: 'hora_inicio', fim: 'hora_fim', ate: 'data_fim', hs: 'hora_status', resp: 'responsavel', desc: 'descricao', modal: 'modalidade', real: 'realizacao', divs: 'divisoes' };
+  const logD = (tabela, acao, titulo, extra = {}) => {
+    const eu_ = em(D.sessao); D.hist = D.hist || [];
+    D.hist.unshift({ id: uid(), criado_em: new Date().toISOString(), quem: eu_?.papel === 'dev' ? 'Manutenção do sistema' : (eu_?.nome || 'Sistema'), tabela, acao, titulo, unidade_nome: null, data_ref: null, mudancas: null, ...extra });
+    D.hist = D.hist.slice(0, 300);
+  };
   return {
     demo: true,
     async base() { return cp({ un: D.un, niveis: D.niveis, tipos: D.tipos, divs: D.divs }); },
@@ -389,6 +407,7 @@ function demoApi() {
       return cp({ periodos: D.periodos.filter(p => p.ini <= ate && p.fim >= de), com: D.com, ori: D.ori.filter(o => o.ano >= +de.slice(0, 4) && o.ano <= +ate.slice(0, 4)) });
     },
     async session() { return D.sessao ? { email: D.sessao } : null; },
+    async redefinirSenha() {},
     onAuth() {},
     contasDemo() { return cp(D.membros); },
     async entrarDemo(email) { D.sessao = email; save(); },
@@ -399,13 +418,23 @@ function demoApi() {
       if (em(D.sessao)?.papel !== 'dev') throw new Error('Apenas a conta DEV pode zerar os dados.');
       if (conf !== 'ZERAR') throw new Error('Confirmação inválida.');
       D.ev = []; D.periodos = []; D.com = []; D.ori = [];
+      logD('sistema', 'ZERAR', escopo === 'tudo' ? 'Todos os dados foram apagados' : 'O conteúdo do calendário foi apagado');
       if (escopo === 'tudo') { D.un = []; D.niveis = []; D.tipos = []; D.divs = []; D.membros.forEach(m => { m.perms = []; }); }
       save();
     },
-    async inserir(l) { D.ev.push(...cp(l)); save(); },
-    async atualizar(id, p) { const e = D.ev.find(x => x.id === id); if (e) Object.assign(e, cp(p)); save(); },
+    async inserir(l) { D.ev.push(...cp(l)); l.slice(0, 20).forEach(e => logD('atividades', 'INSERT', e.titulo, { unidade_nome: D.un.find(u => u.id === e.un)?.nome, data_ref: e.data })); save(); },
+    async historico({ de = 0, n = 50, grupo = 'todos' } = {}) { const g = GRUPOS_HIST[grupo]; return cp((D.hist || []).filter(h => !g || g.includes(h.tabela)).slice(de, de + n)); },
+    async atualizar(id, p) {
+      const e = D.ev.find(x => x.id === id);
+      if (e) {
+        const mud = {}; for (const k in p) if (JSON.stringify(e[k]) !== JSON.stringify(p[k])) mud[COL[k] || k] = [e[k] ?? null, p[k] ?? null];
+        Object.assign(e, cp(p));
+        if (Object.keys(mud).length) logD('atividades', 'UPDATE', e.titulo, { unidade_nome: D.un.find(u => u.id === e.un)?.nome, data_ref: e.data, mudancas: mud });
+      }
+      save();
+    },
     async atualizarSerie(s, desde, p) { D.ev.filter(e => e.serie === s && e.data >= desde).forEach(e => Object.assign(e, cp(p))); save(); },
-    async apagar(id) { D.ev = D.ev.filter(e => e.id !== id); save(); },
+    async apagar(id) { const e = D.ev.find(x => x.id === id); if (e) logD('atividades', 'DELETE', e.titulo, { unidade_nome: D.un.find(u => u.id === e.un)?.nome, data_ref: e.data }); D.ev = D.ev.filter(e => e.id !== id); save(); },
     async apagarSerie(s, desde) { D.ev = D.ev.filter(e => !(e.serie === s && e.data >= desde)); save(); },
     async membros() { const eu_ = em(D.sessao); return cp(D.membros.filter(m => m.papel !== 'dev' || eu_?.papel === 'dev')).map(m => ({ ...m, conta: !m.convite, expira: m.expira || null })); },
     async addMembro(email, nome, papel, convite, expira) { if (em(email)) throw new Error('duplicate key'); D.membros.push({ email, nome, papel, perms: [], convite, expira }); save(); },
@@ -497,12 +526,13 @@ function pode(unId) {
 const podeMarco = un => un ? pode(un) : isAdm();
 const editaveis = () => S.un.filter(u => pode(u.id));
 const unNome = id => id ? (U(id)?.nome || '?') : 'Todos os calendários';
-function conjuntoVisivel() { // null = tudo
-  if (S.filtro === 'all' || !U(S.filtro)) return null;
-  const s = new Set(ancestrais(S.filtro));
-  if (S.abaixo) descendentes(S.filtro).forEach(i => s.add(i));
+function conjuntoDe(un, abaixo) { // null = tudo
+  if (un === 'all' || !U(un)) return null;
+  const s = new Set(ancestrais(un));
+  if (abaixo) descendentes(un).forEach(i => s.add(i));
   return s;
 }
+function conjuntoVisivel() { return conjuntoDe(S.filtro, S.abaixo); }
 const divOk = e => !S.divisao || !e.divs.length || e.divs.includes(S.divisao);
 const visiveis = () => { const set = conjuntoVisivel(); return S.ev.filter(e => !S.off.includes(e.tipo || '_') && (!set || set.has(e.un)) && divOk(e)).sort(cmp); };
 function acesso(m) {
@@ -796,7 +826,7 @@ async function apagarMarco(tipo, id) {
 
 /* ---------------- administração ---------------- */
 async function admin() {
-  const tabs = [['pessoas', ic('group') + '<span class="tl">Pessoas e permissões</span><span class="ts">Pessoas</span>'], ['estrutura', ic('account_tree') + '<span class="tl">Estrutura</span><span class="ts">Estrutura</span>'], ['tipos', ic('palette') + '<span class="tl">Tipos e divisões</span><span class="ts">Tipos</span>'], ['importar', ic('database') + '<span class="tl">Importar e dados</span><span class="ts">Dados</span>']];
+  const tabs = [['pessoas', ic('group') + '<span class="tl">Pessoas e permissões</span><span class="ts">Pessoas</span>'], ['estrutura', ic('account_tree') + '<span class="tl">Estrutura</span><span class="ts">Estrutura</span>'], ['tipos', ic('palette') + '<span class="tl">Tipos e divisões</span><span class="ts">Tipos</span>'], ['importar', ic('database') + '<span class="tl">Importar e dados</span><span class="ts">Dados</span>'], ['historico', ic('history') + '<span class="tl">Histórico</span><span class="ts">Histórico</span>']];
   $('admTabs').innerHTML = tabs.map(([k, n]) => `<button role="tab" data-tab="${k}" aria-selected="${S.admTab === k}">${n}</button>`).join('');
   const B = $('admBody');
   const ativo = document.activeElement;
@@ -805,7 +835,7 @@ async function admin() {
   if (S.admTab === 'pessoas') {
     if (!S.membrosOk) { B.innerHTML = '<p class="empty">Carregando…</p>'; try { S.membros = await api.membros(); S.membrosOk = true; } catch (e) { B.innerHTML = `<p class="erro">${esc(msgErro(e))}</p>`; return; } if (S.view !== 'perm' || S.admTab !== 'pessoas') return; }
     const arv = arvore();
-    const statusConta = m => m.conta ? `<div class="conv ok">${ic('check_circle')} Conta ativa</div>`
+    const statusConta = m => m.conta ? `<div class="conv ok">${ic('check_circle')} Conta ativa<button class="btn" data-reset="${esc(m.email)}">${ic('lock_reset')} Redefinir senha</button></div>`
       : conviteAtivo(m) ? `<div class="conv"><b>${ic('hourglass_top')} Aguardando cadastro</b><div>Código: <code>${esc(fmtConvite(m.convite))}</code></div><div class="rowbtns2"><button class="btn" data-cp-conv="${esc(m.email)}">${ic('content_copy')} Copiar convite</button><button class="btn" data-wa-conv="${esc(m.email)}">${ic('share')} WhatsApp</button><button class="btn" data-novo-conv="${esc(m.email)}">Novo código</button></div></div>`
       : `<div class="conv">${ic('schedule')} Sem conta · convite vencido <button class="btn" data-novo-conv="${esc(m.email)}">Gerar novo convite</button></div>`;
     B.innerHTML = `<p class="hint" style="display:block">${inf('a_funcoes')} Marcar uma unidade dá acesso a ela e a tudo que está abaixo dela. ${DEMO ? '' : 'Depois de cadastrar, envie o <b>convite</b> à pessoa: ela cria a própria senha e entra com o mesmo e-mail.'}</p>
@@ -837,6 +867,13 @@ async function admin() {
       <div class="list">${S.niveis.map(n => `<div class="row"><input data-nome-nv="${n.id}" value="${esc(n.nome)}" maxlength="60" aria-label="Nome do nível"><button class="btn" data-sv-nv="${n.id}">Salvar</button><button class="btn bad" data-del-nv="${n.id}">Excluir</button></div>`).join('') || '<p class="empty">Nenhum nível.</p>'}</div>
       <form class="row" id="fNivN" style="margin-top:10px"><input id="novoNivel" required maxlength="60" placeholder="Novo nível (ex.: Regional)"><button class="btn">Criar nível</button></form>
     </details>`;
+  } else if (S.admTab === 'historico') {
+    if (!S.histOk) {
+      B.innerHTML = '<p class="empty">Carregando…</p>';
+      try { await carregarHist(true); } catch (e) { B.innerHTML = `<p class="erro">${esc(msgErro(e))}</p>`; return; }
+      if (S.view !== 'perm' || S.admTab !== 'historico') return;
+    }
+    B.innerHTML = histHtml();
   } else if (S.admTab === 'importar') {
     const destino = S.impUn && U(S.impUn) ? S.impUn : (arvore()[0]?.u.id || '');
     S.impUn = destino;
@@ -853,6 +890,20 @@ async function admin() {
     <h3>Cópia de segurança ${inf('a_backup')}</h3>
     <p class="hint" style="display:block">Baixa um arquivo com todo o conteúdo do calendário. Não inclui pessoas nem senhas.</p>
     <button class="btn" data-dado="backup">${ic('download')} Baixar cópia de segurança</button>
+    <h3>Copiar um ano para outro ${inf('a_copiar')}</h3>
+    <div class="copybox">
+      <div class="row">
+        <label class="fld"><span>Copiar de</span><select id="cpDe">${anosOpts(new Date().getFullYear())}</select></label>
+        <label class="fld"><span>Para</span><select id="cpPara">${anosOpts(new Date().getFullYear() + 1)}</select></label>
+      </div>
+      <label class="ck"><input type="checkbox" id="cpAtiv" checked><span>Atividades (de todos os calendários)</span></label>
+      <label class="ck"><input type="checkbox" id="cpPer" checked><span>Períodos (semanas, recesso...). Feriados não são copiados, porque mudam de data</span></label>
+      <label class="ck"><input type="checkbox" id="cpOri" checked><span>Orientações do mês</span></label>
+      <label class="ck"><input type="radio" name="cpModo" value="semana" checked><span><b>Mesmo dia da semana</b> (recomendado): uma quarta-feira vira a quarta-feira mais próxima da mesma data</span></label>
+      <label class="ck"><input type="radio" name="cpModo" value="data"><span><b>Mesma data</b> (dia e mês): o dia da semana muda</span></label>
+      <div><button class="btn main" data-cp="go">${ic('content_copy')} Copiar</button></div>
+      ${S.cpRes ? `<p class="ok-msg">${ic('check_circle')} ${esc(S.cpRes)}</p>` : ''}
+    </div>
     ${isDev() ? `<section class="perigo"><h3>${ic('warning')} Zona de perigo · somente DEV ${inf('a_zerar')}</h3>
       <p style="margin:0">Apaga dados do app. <b>Não dá para desfazer</b> (só pela cópia de segurança).</p>
       <label class="ck"><input type="radio" name="zScope" value="conteudo" checked><span><b>Só o conteúdo do calendário</b>: atividades, períodos, feriados, datas anuais e orientações. Mantém unidades, tipos, divisões e pessoas.</span></label>
@@ -911,6 +962,41 @@ async function enviarUn(e) {
 }
 
 /* ---------------- importar planilha (CSV) ---------------- */
+/* Nomes de coluna aceitos (sem acento, maiúsculas ou pontuação): cada um vira a coluna padrão do Nittei */
+const ALIAS_CSV = {
+  registro: ['registro', 'tipo de registro'],
+  titulo: ['titulo', 'atividade', 'nome', 'nome da atividade', 'evento', 'descricao', 'assunto'],
+  data: ['data', 'data inicio', 'data inicial', 'date'],
+  data_fim: ['data fim', 'data final', 'data de fim', 'data termino', 'termina em', 'ate'],
+  horario: ['horario', 'hora', 'hora inicio', 'horario inicio', 'inicio', 'hora de inicio'],
+  fim: ['fim', 'hora fim', 'horario fim', 'termino', 'hora termino', 'hora de fim'],
+  tipo: ['tipo', 'tipo de atividade', 'categoria'],
+  divisoes: ['divisoes', 'divisao', 'publico'],
+  modalidade: ['modalidade', 'formato'],
+  cor: ['cor'],
+  local: ['local', 'onde', 'endereco'],
+  responsavel: ['responsavel', 'responsaveis', 'quem'],
+  real: ['quem realiza', 'realiza', 'realizacao'],
+  calendario: ['calendario', 'celula distrito', 'celula', 'distrito', 'unidade', 'regiao'],
+  observacoes: ['observacoes', 'observacao', 'obs', 'notas', 'detalhes'],
+  ano: ['ano'], mes_ini: ['mes ini', 'mes inicio', 'mes inicial'], mes_fim: ['mes fim', 'mes final'], marca: ['marca']
+};
+const semAcento = s => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+function chaveCSV(h) {
+  const n = semAcento(h);
+  for (const [k, lista] of Object.entries(ALIAS_CSV)) if (lista.includes(n) || n.replace(/ /g, '_') === k) return k;
+  return '';
+}
+function lerHorario(txt) {
+  const h = (txt || '').trim().toLowerCase();
+  if (!h) return { hs: 'a_definir' };
+  if (/dia\s*(todo|inteiro)/.test(h)) return { hs: 'dia_inteiro' };
+  if (/definir/.test(h)) return { hs: 'a_definir' };
+  const m = h.match(/^(\d{1,2}(?:[:h]\d{2})?h?)\s*(?:-|–|—|~|a|à|às|as|ate|até)\s*(\d{1,2}(?:[:h]\d{2})?h?)$/);
+  if (m) { const i = isoHora(m[1]), f = isoHora(m[2]); return i ? { hs: 'definido', ini: i, fim: f && f > i ? f : '' } : { erro: true }; }
+  const i = isoHora(h);
+  return i ? { hs: 'definido', ini: i } : { erro: true };
+}
 function parseCSV(txt) {
   txt = txt.replace(/^\uFEFF/, '');
   const prim = txt.split(/\r?\n/)[0] || '';
@@ -926,8 +1012,10 @@ function parseCSV(txt) {
   }
   r.push(c); if (r.some(x => x.trim() !== '')) rows.push(r);
   if (!rows.length) return [];
-  const cab = rows[0].map(x => x.trim().toLowerCase());
-  return rows.slice(1).map((l, i) => { const o = { _linha: i + 2 }; cab.forEach((k, j) => { o[k] = (l[j] ?? '').trim(); }); return o; });
+  const cab = rows[0].map(x => chaveCSV(x));
+  const out = rows.slice(1).map((l, i) => { const o = { _linha: i + 2 }; cab.forEach((k, j) => { if (k && o[k] === undefined) o[k] = (l[j] ?? '').trim(); }); return o; });
+  out.meta = { reconhecidas: [...new Set(cab.filter(Boolean))], ignoradas: rows[0].filter((_, j) => !cab[j]).map(x => x.trim()).filter(Boolean) };
+  return out;
 }
 function isoData(s) {
   s = (s || '').trim();
@@ -949,27 +1037,25 @@ function corDaPaleta(s) {
   return PALETA.find(([n]) => n.toLowerCase() === s)?.[1] || null;
 }
 function planejarImport(linhas) {
-  const p = { ativ: [], per: [], com: [], ori: [], avisos: [], tiposNovos: new Set(), divsNovas: new Set(), total: linhas.length };
+  const p = { ativ: [], per: [], com: [], ori: [], avisos: [], tiposNovos: new Set(), divsNovas: new Set(), total: linhas.length, meta: linhas.meta || { reconhecidas: [], ignoradas: [] } };
   const aviso = (l, m) => p.avisos.push(`Linha ${l._linha}: ${m}`);
   for (const l of linhas) {
-    const reg = (l.registro || '').toLowerCase();
+    const reg = (l.registro || (l.titulo && l.data ? 'atividade' : '')).toLowerCase();
     if (reg === 'atividade') {
       const data = isoData(l.data), ate = l.data_fim ? isoData(l.data_fim) : null;
       if (!l.titulo) { aviso(l, 'atividade sem título (pulada).'); continue; }
       if (!data) { aviso(l, `data inválida em "${l.titulo}" (pulada).`); continue; }
       if (l.data_fim && (!ate || ate < data)) { aviso(l, `data de fim inválida em "${l.titulo}" (pulada).`); continue; }
-      let hs = 'definido', ini = null, fim = '';
-      const h = (l.horario || '').toLowerCase();
-      if (!h) hs = 'a_definir';
-      else if (/dia\s*inteiro/.test(h)) hs = 'dia_inteiro';
-      else if (/definir/.test(h)) hs = 'a_definir';
-      else { ini = isoHora(h); if (!ini) { aviso(l, `horário "${l.horario}" inválido em "${l.titulo}" (ficou "a definir").`); hs = 'a_definir'; } }
-      if (hs === 'definido' && l.fim) { const f = isoHora(l.fim); if (f && f > ini && !ate) fim = f; else aviso(l, `horário de fim ignorado em "${l.titulo}".`); }
+      const hr = lerHorario(l.horario);
+      let hs = hr.hs, ini = hr.ini || null, fim = hr.fim || '';
+      if (hr.erro) { aviso(l, `horário "${l.horario}" inválido em "${l.titulo}" (ficou "a definir").`); hs = 'a_definir'; }
+      if (hs === 'definido' && l.fim && !fim) { const f = isoHora(l.fim); if (f && f > ini && !ate) fim = f; else aviso(l, `horário de fim ignorado em "${l.titulo}".`); }
+      if (l.calendario && !S.un.some(u => u.nome.toLowerCase() === l.calendario.toLowerCase())) aviso(l, `calendário "${l.calendario}" não existe (usou o destino escolhido).`);
       const divs = (l.divisoes || '').split(/[+,/;]/).map(x => x.trim().toUpperCase()).filter(Boolean);
       divs.forEach(sg => { if (!S.divs.some(d => d.sigla.toUpperCase() === sg)) p.divsNovas.add(sg); });
-      if (l.tipo && !S.tipos.some(t => t.nome.toLowerCase() === l.tipo.toLowerCase())) p.tiposNovos.add(l.tipo);
+      if (l.tipo && !/^sem tipo$/i.test(l.tipo) && !S.tipos.some(t => t.nome.toLowerCase() === l.tipo.toLowerCase())) p.tiposNovos.add(l.tipo);
       const mod = (l.modalidade || '').toLowerCase();
-      p.ativ.push({ titulo: l.titulo, data, ate: ate === data ? null : ate, hs, ini, fim, tipoNome: l.tipo || '', divsSig: divs, modal: ['presencial', 'online', 'hibrido'].includes(mod) ? mod : '', desc: l.observacoes || '', _l: l });
+      p.ativ.push({ titulo: l.titulo, data, ate: ate === data ? null : ate, hs, ini, fim, tipoNome: /^sem tipo$/i.test(l.tipo || '') ? '' : (l.tipo || ''), divsSig: divs, modal: /presencial e online|h[ií]brido/.test(mod) ? 'hibrido' : mod.startsWith('online') ? 'online' : mod.startsWith('presencial') ? 'presencial' : '', desc: l.observacoes || '', local: l.local || '', resp: l.responsavel || '', real: l.real || '', calNome: l.calendario || '', _l: l });
     } else if (reg === 'periodo') {
       const ini = isoData(l.data), fim = isoData(l.data_fim || l.data);
       if (!l.titulo || !ini || !fim || fim < ini) { aviso(l, 'período inválido (pulado).'); continue; }
@@ -995,6 +1081,7 @@ function impPrev() {
   const n = p.ativ.length + p.per.length + p.com.length + p.ori.length;
   return `<div class="impprev"><h3>3. Pré-visualização <small>${esc(I.nome)}</small></h3>
     <ul class="impcount"><li><b>${p.ativ.length}</b> atividades</li><li><b>${p.per.length}</b> períodos</li><li><b>${p.com.length}</b> datas anuais</li><li><b>${p.ori.length}</b> orientações</li></ul>
+    ${p.meta.reconhecidas.length ? `<p class="hint" style="display:block;margin:0">Colunas reconhecidas: <b>${p.meta.reconhecidas.map(esc).join(', ')}</b>${p.meta.ignoradas.length ? ` · ignoradas: ${p.meta.ignoradas.map(esc).join(', ')}` : ''}</p>` : ''}
     <ul class="implist">${lista('Tipos de atividade novos (serão criados)', p.tiposNovos)}${lista('Divisões novas (serão criadas, só com a sigla)', p.divsNovas)}</ul>
     <label class="ck"><input type="checkbox" id="impGlobal" ${S.impGlobal === false ? '' : 'checked'}><span>Períodos, datas anuais e orientações valem para <b>todos os calendários</b> (desmarque para valerem só no destino)</span></label>
     ${p.avisos.length ? `<details class="impav" ${p.avisos.length < 8 ? 'open' : ''}><summary>${ic('warning')} ${p.avisos.length} aviso(s)</summary><ul>${p.avisos.slice(0, 40).map(x => `<li>${esc(x)}</li>`).join('')}${p.avisos.length > 40 ? `<li>… e mais ${p.avisos.length - 40}</li>` : ''}</ul></details>` : ''}
@@ -1025,9 +1112,10 @@ async function importarAgora() {
     const de = todas[0] || hojeK(), ate = todas[todas.length - 1] || hojeK();
     const [exEv, exMc] = await Promise.all([api.eventos(de, ate), api.marcos(de, ate)]);
     const kEv = new Set(exEv.map(e => `${e.data}|${e.titulo.toLowerCase()}|${e.un}`));
-    const novas = p.ativ.filter(x => !kEv.has(`${x.data}|${x.titulo.toLowerCase()}|${destino}`)).map(x => ({
-      id: uid(), un: destino, tipo: idTipo(x.tipoNome), titulo: x.titulo, data: x.data, ate: x.ate, hs: x.hs, ini: x.ini, fim: x.fim,
-      local: '', resp: '', desc: x.desc, serie: null, modal: x.modal, real: '', divs: x.divsSig.map(idDiv).filter(Boolean)
+    const unDe = x => (x.calNome && S.un.find(u => u.nome.toLowerCase() === x.calNome.toLowerCase())?.id) || destino;
+    const novas = p.ativ.filter(x => !kEv.has(`${x.data}|${x.titulo.toLowerCase()}|${unDe(x)}`)).map(x => ({
+      id: uid(), un: unDe(x), tipo: idTipo(x.tipoNome), titulo: x.titulo, data: x.data, ate: x.ate, hs: x.hs, ini: x.ini, fim: x.fim,
+      local: x.local, resp: x.resp, desc: x.desc, serie: null, modal: x.modal, real: x.real, divs: x.divsSig.map(idDiv).filter(Boolean)
     }));
     for (let i = 0; i < novas.length; i += 100) await api.inserir(novas.slice(i, i + 100));
     const kPer = new Set(exMc.periodos.map(x => `${x.titulo.toLowerCase()}|${x.ini}|${x.un || ''}`));
@@ -1074,6 +1162,224 @@ async function zerarAgora() {
     S.imp = null; S.impRes = '';
   } catch (e) { toast(msgErro(e), true); }
   S.forcaAdm = true; await carregar({ base: true });
+}
+
+const anosOpts = sel => { const y = new Date().getFullYear(); let h = ''; for (let i = y - 3; i <= y + 3; i++) h += `<option value="${i}" ${i === sel ? 'selected' : ''}>${i}</option>`; return h; };
+function moverAno(iso, para, modo) {
+  const o = parse(iso);
+  const t = new Date(para, o.getMonth(), o.getDate());
+  if (t.getMonth() !== o.getMonth()) t.setDate(0);                       // 29/02 em ano sem bissexto
+  if (modo === 'semana') t.setDate(t.getDate() + ((o.getDay() - t.getDay() + 10) % 7) - 3);
+  return key(t);
+}
+async function copiarAno() {
+  const de = +$('cpDe').value, para = +$('cpPara').value, modo = document.querySelector('input[name=cpModo]:checked').value;
+  if (de === para) { toast('Escolha anos diferentes.', true); return; }
+  const doEv = $('cpAtiv').checked, doPer = $('cpPer').checked, doOri = $('cpOri').checked;
+  if (!doEv && !doPer && !doOri) { toast('Marque o que copiar.', true); return; }
+  try {
+    const [evO, mcO, evD, mcD] = await Promise.all([api.eventos(`${de}-01-01`, `${de}-12-31`), api.marcos(`${de}-01-01`, `${de}-12-31`), api.eventos(`${para - 1}-12-25`, `${para + 1}-01-07`), api.marcos(`${para}-01-01`, `${para}-12-31`)]);
+    const kEv = new Set(evD.map(e => `${e.data}|${e.titulo.toLowerCase()}|${e.un}`));
+    const novas = !doEv ? [] : evO.filter(e => e.data.startsWith(de + '-')).map(e => {
+      const data = moverAno(e.data, para, modo), dur = e.ate ? difDias(e.data, e.ate) : 0;
+      return { ...e, id: uid(), data, ate: dur ? addDias(data, dur) : null, serie: null };
+    }).filter(e => !kEv.has(`${e.data}|${e.titulo.toLowerCase()}|${e.un}`));
+    const kPer = new Set(mcD.periodos.map(x => `${x.titulo.toLowerCase()}|${x.ini}|${x.un || ''}`));
+    const pers = !doPer ? [] : mcO.periodos.filter(x => x.cat === 'periodo' && x.ini.startsWith(de + '-')).map(x => {
+      const ini = moverAno(x.ini, para, modo); return { un: x.un, titulo: x.titulo, cat: x.cat, ini, fim: addDias(ini, difDias(x.ini, x.fim)), cor: x.cor };
+    }).filter(x => !kPer.has(`${x.titulo.toLowerCase()}|${x.ini}|${x.un || ''}`));
+    const kOri = new Set(mcD.ori.map(x => `${x.texto.toLowerCase()}|${x.ano}|${x.mi}|${x.un || ''}`));
+    const oris = !doOri ? [] : mcO.ori.filter(x => x.ano === de).map(x => ({ un: x.un, texto: x.texto, ano: para, mi: x.mi, mf: x.mf })).filter(x => !kOri.has(`${x.texto.toLowerCase()}|${x.ano}|${x.mi}|${x.un || ''}`));
+    if (!novas.length && !pers.length && !oris.length) { S.cpRes = `Nada a copiar: ${de} não tem itens novos para ${para}.`; S.forcaAdm = true; admin(); return; }
+    const r = await ask(`Copiar ${de} para ${para}?`, `Serão criados ${novas.length} atividades, ${pers.length} períodos e ${oris.length} orientações. O que já existe em ${para} é pulado.`, [{ t: 'Copiar', cls: 'main' }, { t: 'Cancelar' }]);
+    if (r !== 0) return;
+    for (let i = 0; i < novas.length; i += 100) await api.inserir(novas.slice(i, i + 100));
+    if (pers.length) await api.inserirPeriodos(pers);
+    if (oris.length) await api.inserirOris(oris);
+    S.cpRes = `Pronto! Copiados de ${de} para ${para}: ${novas.length} atividades, ${pers.length} períodos, ${oris.length} orientações.`;
+    toast('Cópia concluída.'); S.forcaAdm = true; await carregar({ base: true });
+  } catch (e) { toast(msgErro(e), true); }
+}
+
+/* ---------------- folha mensal (PDF) ---------------- */
+const MES_COR = ['#fff2cc', '#d9ead3', '#c9daf8', '#ead1dc', '#ffe599', '#f4b6ff', '#b6f5b6', '#a4c2f4', '#ffd966', '#a5f3fc', '#d5a6bd', '#f4cccc'];
+const clarear = (hex, p) => { const n = parseInt(hex.slice(1), 16); const m = c => Math.round(255 - (255 - c) * p); return `rgb(${m(n >> 16)},${m((n >> 8) & 255)},${m(n & 255)})`; };
+function secaoFolha(ano, m0, D, o, set) {
+  const nDias = new Date(ano, m0 + 1, 0).getDate(), mes1 = m0 + 1;
+  const dias = [];
+  for (let dia = 1; dia <= nDias; dia++) {
+    const k = `${ano}-${pad(mes1)}-${pad(dia)}`;
+    const pers = D.per.filter(p => p.ini <= k && p.fim >= k && unOk(p.un, set));
+    const feri = [...pers.filter(p => p.cat === 'feriado').map(p => p.titulo), ...D.com.filter(c => c.mes === mes1 && c.dia === dia && c.cat === 'feriado' && unOk(c.un, set)).map(c => c.titulo)];
+    const per = pers.find(p => p.cat === 'periodo') || null;
+    const acts = D.evs.filter(e => cobre(e, k));
+    const itens = [...feri.map(t => ({ feri: t })), ...acts.map(e => ({ e, k }))];
+    dias.push({ k, dia, w: new Date(ano, m0, dia).getDay(), itens: itens.length ? itens : [{}], per, feri: feri.length > 0 });
+  }
+  // blocos de período: dias seguidos com o mesmo período viram uma faixa só
+  dias.forEach((d, i) => { d.inicio = !!d.per && !(i > 0 && dias[i - 1].per?.id === d.per.id && dias[i - 1].per.id != null) ; });
+  const rowsDe = d => d.itens.length;
+  let h = '';
+  dias.forEach((d, i) => {
+    const bg = d.feri ? '#ffff66' : d.per ? clarear(d.per.cor, .38) : '';
+    d.itens.forEach((it, j) => {
+      const dom = d.w === 0 ? ' dom' : '';
+      let tr = `<tr${bg ? ` style="background:${bg}"` : ''}>`;
+      if (j === 0) tr += `<td class="dia${dom}" rowspan="${d.itens.length}">${DIAS[d.w].slice(0, 3).toLowerCase()}</td><td class="data${dom}" rowspan="${d.itens.length}">${d.dia}</td>`;
+      const hora = it.e ? (it.e.hs === 'definido' ? (it.k === it.e.data ? it.e.ini + (it.e.fim ? ' - ' + it.e.fim : '') : '') : it.e.hs === 'a_definir' && it.k === it.e.data ? 'a definir' : '') : '';
+      tr += `<td class="hora">${esc(hora)}</td>`;
+      if (j === 0) {
+        if (d.per && d.inicio) {
+          let span = 0; for (let x = i; x < dias.length && dias[x].per && dias[x].per.id === d.per.id; x++) span += rowsDe(dias[x]);
+          tr += `<td class="per" rowspan="${span}" style="background:${esc(d.per.cor)};color:${corTxt(d.per.cor)}"><div class="v">${esc(d.per.titulo)}</div></td>`;
+        } else if (!d.per) tr += `<td class="per vazio" rowspan="${d.itens.length}"></td>`;
+      }
+      let txt = '';
+      if (it.feri) txt = `<b>${esc(it.feri)}</b>`;
+      else if (it.e) {
+        const e = it.e;
+        txt = esc(e.titulo);
+        if (e.ate && it.k !== e.data) txt += ' <span class="cont">(continuação)</span>';
+        if (o.det) { const x = [e.local, e.resp].filter(Boolean).map(esc).join(' · '); if (x) txt += ` <span class="cont">${x}</span>`; }
+      }
+      tr += `<td class="atv">${txt}</td></tr>`;
+      h += tr;
+    });
+  });
+  const ori = !o.ori ? [] : D.ori.filter(x => x.ano === ano && x.mi <= mes1 && mes1 <= x.mf && unOk(x.un, set));
+  const com = !o.com ? [] : D.com.filter(c => c.mes === mes1 && c.cat === 'comemorativa' && unOk(c.un, set)).sort((x, y) => x.dia - y.dia);
+  const legPer = []; const vistos = new Set();
+  dias.forEach(d => { if (d.per && !vistos.has(d.per.id ?? d.per.titulo)) { vistos.add(d.per.id ?? d.per.titulo); legPer.push(d.per); } });
+  D.per.filter(p => p.cat === 'periodo' && p.ini <= `${ano}-${pad(mes1)}-${pad(nDias)}` && p.fim >= `${ano}-${pad(mes1)}-01` && unOk(p.un, set) && !vistos.has(p.id ?? p.titulo)).forEach(p => legPer.push(p));
+  const fmtP = p => { const i = p.ini < `${ano}-${pad(mes1)}-01` ? 1 : +p.ini.slice(8), f = p.fim > `${ano}-${pad(mes1)}-${pad(nDias)}` ? nDias : +p.fim.slice(8); return `${esc(p.titulo)} (${i === f ? i : i + ' a ' + f})`; };
+  return `<section class="mes"><h1>Calendário de Atividades/${ano}</h1><div class="sub">${esc(o.nomeUn)}${o.nomeDiv ? ' · ' + esc(o.nomeDiv) : ''}</div>
+    <h2 style="background:${MES_COR[m0]}">Mês ${MESES[m0][0].toUpperCase() + MESES[m0].slice(1)}</h2>
+    <table><thead><tr><th class="w1">Dia</th><th class="w2">Data</th><th class="w3">Horário</th><th class="w4"></th><th>Atividade</th></tr></thead><tbody>${h}</tbody></table>
+    ${legPer.length ? `<div class="legper"><b>Períodos:</b> ${legPer.sort((p, q) => p.ini.localeCompare(q.ini)).map(fmtP).join(' · ')}</div>` : ''}
+    ${ori.length ? `<ul class="ori">${ori.map(x => `<li>${esc(x.texto)}</li>`).join('')}</ul>` : ''}
+    ${com.length ? `<ul class="com">${com.map(c => `<li>${esc(c.titulo)}</li>`).join('')}</ul>` : ''}</section>`;
+}
+async function montarFolhaHtml(o) {
+  const meses = o.mes === 'ano' ? [...Array(12).keys()] : [+o.mes];
+  const de = `${o.ano}-${pad(meses[0] + 1)}-01`, ate = key(new Date(o.ano, meses[meses.length - 1] + 1, 0));
+  const [evs, mc] = await Promise.all([api.eventos(de, ate), api.marcos(de, ate)]);
+  const set = conjuntoDe(o.un, o.abaixo);
+  const D = { evs: evs.filter(e => (!set || set.has(e.un)) && (!o.div || !e.divs.length || e.divs.includes(o.div))).sort(cmp), per: mc.periodos, com: mc.com, ori: mc.ori };
+  const o2 = { ...o, nomeUn: o.un !== 'all' && U(o.un) ? U(o.un).nome : 'Todos os calendários', nomeDiv: o.div && DV(o.div) ? DV(o.div).sigla : '' };
+  const css = `@page{size:A4 portrait;margin:9mm}*{box-sizing:border-box}body{margin:0;font:9pt/1.2 Arial,Helvetica,sans-serif;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .bar{position:sticky;top:0;z-index:5;background:#173a5e;color:#fff;padding:10px 16px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-family:Arial,sans-serif}.bar b{font-size:15px}.bar button{font:700 15px Arial;padding:10px 16px;border-radius:8px;border:0;cursor:pointer;background:#f2b300;color:#1d1600}.bar button.o{background:transparent;color:#fff;border:2px solid #fff}
+  .pag{max-width:210mm;margin:0 auto;padding:6mm 0}.mes{page-break-after:always;padding:0 2mm}.mes:last-child{page-break-after:auto}
+  h1{margin:0;text-align:center;font:400 15pt Georgia,serif}.sub{text-align:center;color:#444;font-size:9pt;margin-bottom:3px}
+  h2{margin:2px 0 5px;text-align:center;font:700 12.5pt Arial;border:1px solid #000;padding:3px}
+  table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:.5pt solid #333;padding:1.1pt 3pt;vertical-align:middle}th{font-weight:700;background:#fff}
+  .w1{width:11mm}.w2{width:11mm}.w3{width:23mm}.w4{width:9mm}td.dia,td.data{text-align:center}td.hora{text-align:center;font-size:8.5pt}.dom{color:#c00;font-weight:700}
+  td.per{position:relative;padding:0}td.per .v{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;transform:rotate(180deg);text-align:center;overflow:hidden;font-size:7pt;font-weight:700;line-height:1.05}
+  tr{page-break-inside:avoid}.cont{color:#555;font-size:8pt}.ori{margin:7px 0 0;padding-left:16px;font-size:9.5pt}.com{margin:5px 0 0;padding-left:16px;font-size:7.5pt;color:#444;list-style:none}
+  .legper{margin-top:5px;font-size:7.5pt;color:#333}.rod{margin-top:6px;font-size:7pt;color:#777;text-align:right}@media print{.bar{display:none}.pag{padding:0;max-width:none}}`;
+  const corpo = meses.map(m => secaoFolha(o.ano, m, D, o2, set)).join('');
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Folha ${o.mes === 'ano' ? 'do ano ' + o.ano : MESES[+o.mes] + ' de ' + o.ano} · ${esc(o2.nomeUn)}</title><style>${css}</style></head><body>
+  <div class="bar"><b>${esc(cfg.NOME || 'Nittei')} · folha para imprimir</b><span><button onclick="window.print()">Imprimir / Salvar como PDF</button> <button class="o" onclick="window.close()">Fechar</button></span></div>
+  <div class="pag">${corpo}<div class="rod">Gerado em ${fmtBR(hojeK())} pelo ${esc(cfg.NOME || 'Nittei')}</div></div></body></html>`;
+}
+async function gerarFolha() {
+  const o = { un: $('fhUn').value, abaixo: $('fhAbaixo').checked, div: $('fhDiv').value, ano: +$('fhAno').value, mes: $('fhMes').value, ori: $('fhOri').checked, com: $('fhCom').checked, det: $('fhDet').checked };
+  $('fhGo').disabled = true;
+  try {
+    const html = await montarFolhaHtml(o);
+    const w = window.open(URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' })), '_blank');
+    if (!w) toast('O navegador bloqueou a nova aba. Permita pop-ups para este site e tente de novo.', true); else $('folhaDlg').close();
+  } catch (e) { toast(msgErro(e), true); }
+  $('fhGo').disabled = false;
+}
+function abrirFolha() {
+  setOpts($('fhUn'), opcoesUn(null, true)); $('fhUn').value = S.filtro;
+  setOpts($('fhDiv'), '<option value="">Todas as divisões</option>' + S.divs.map(d => `<option value="${d.id}">${esc(d.sigla)}</option>`).join('')); $('fhDiv').value = S.divisao; $('fhDivL').hidden = !S.divs.length;
+  $('fhAbaixo').checked = S.abaixo;
+  $('fhAno').innerHTML = anosOpts(S.ano);
+  $('fhMes').innerHTML = MESES.map((m, i) => `<option value="${i}">${m[0].toUpperCase() + m.slice(1)}</option>`).join('') + '<option value="ano">O ano inteiro (12 folhas)</option>'; $('fhMes').value = String(S.mes);
+  $('folhaDlg').showModal();
+}
+if (DEMO) window.__folha = montarFolhaHtml;
+
+/* ---- resumo da semana (texto para o WhatsApp) ---- */
+const horaZap = e => e.hs === 'dia_inteiro' ? 'dia todo' : e.hs === 'a_definir' ? 'horário a definir' : hh(e.ini) + (e.fim ? '–' + hh(e.fim) : '');
+function gerarResumo() {
+  const off = +$('resSem').value, inclMarcos = $('resMarcos').checked;
+  const hoje = parse(hojeK()); const seg = new Date(hoje); seg.setDate(hoje.getDate() - ((hoje.getDay() + 6) % 7) + off * 7);
+  const ini = key(seg), fim = addDias(ini, 6), evs = visiveis();
+  const nomeUn = S.filtro !== 'all' && U(S.filtro) ? U(S.filtro).nome : '';
+  const dv = S.divisao && DV(S.divisao) ? DV(S.divisao).sigla : '';
+  let t = `📅 *Programação da semana* (${fmtCurto(ini)} a ${fmtCurto(fim)})${nomeUn ? `\n⛪ ${nomeUn}` : ''}${dv ? `\n🏷 ${dv}` : ''}\n`;
+  let alguma = false;
+  for (let i = 0; i < 7; i++) {
+    const k = addDias(ini, i), d = parse(k);
+    const doDia = evs.filter(e => e.data <= k && fimDe(e) >= k && (e.data === k || (i === 0 && e.data < k))).sort(cmp);
+    const ms = inclMarcos ? marcosDia(k).filter(m => m.cat !== 'comemorativa') : [];
+    if (!doDia.length && !ms.length) continue;
+    alguma = true;
+    t += `\n*${DIAS[d.getDay()]}, ${pad(d.getDate())}/${pad(d.getMonth() + 1)}*\n`;
+    ms.forEach(m => { t += `${m.cat === 'feriado' ? '🟡' : '🔸'} ${m.t}\n`; });
+    doDia.forEach(e => {
+      t += `• ${horaZap(e)} — ${e.titulo}${e.ate ? ` (até ${fmtCurto(e.ate)})` : ''}`;
+      const extra = [e.local && `📍 ${e.local}`, e.modal && MODAL[e.modal], e.resp && `👤 ${e.resp}`].filter(Boolean).join(' · ');
+      t += extra ? `\n   ${extra}\n` : '\n';
+    });
+  }
+  if (!alguma) t += '\nSem atividades cadastradas nesta semana.\n';
+  t += `\n_${cfg.NOME || 'Nittei'}_`;
+  $('resTxt').value = t;
+}
+function abrirResumo() { gerarResumo(); $('resumoDlg').showModal(); }
+
+/* ---- histórico de alterações ---- */
+const TAB_HIST = { atividades: 'a atividade', periodos: 'o período', comemorativas: 'a data anual', orientacoes: 'a orientação', unidades: 'o calendário', niveis: 'o nível', tipos: 'o tipo', divisoes: 'a divisão' };
+const CAMPO = { titulo: 'Nome', data: 'Data', data_fim: 'Termina em', hora_inicio: 'Início', hora_fim: 'Fim', hora_status: 'Horário', unidade_id: 'Calendário', tipo_id: 'Tipo', local: 'Local', responsavel: 'Responsável', descricao: 'Observações', modalidade: 'Modalidade', realizacao: 'Quem realiza', divisoes: 'Divisões', data_ini: 'De', cor: 'Cor', categoria: 'Categoria', mes: 'Mês', dia: 'Dia', texto: 'Texto', ano: 'Ano', mes_ini: 'Mês inicial', mes_fim: 'Mês final', nome: 'Nome', sigla: 'Sigla', nivel_id: 'Nível', pai_id: 'Dentro de', serie_id: 'Repetição' };
+function fmtVal(col, v) {
+  if (v === null || v === undefined || v === '') return '—';
+  if (col === 'unidade_id' || col === 'pai_id') return U(v)?.nome || '(removido)';
+  if (col === 'tipo_id') return T(v).nome;
+  if (col === 'nivel_id') return S.niveis.find(n => n.id === v)?.nome || '—';
+  if (col === 'divisoes') return v.length ? v.map(i => DV(i)?.sigla || '?').join(' + ') : 'todos';
+  if (col === 'hora_inicio' || col === 'hora_fim') return String(v).slice(0, 5);
+  if (col === 'hora_status') return { definido: 'com horário', dia_inteiro: 'dia inteiro', a_definir: 'a definir' }[v] || v;
+  if (col === 'modalidade') return MODAL[v] || v;
+  if (col === 'data' || col === 'data_fim' || col === 'data_ini') return fmtBR(String(v));
+  if (col === 'serie_id') return 'alterada';
+  return String(v);
+}
+async function carregarHist(reset) {
+  if (reset) { S.hist = { linhas: [], fim: false, grupo: S.hist?.grupo || 'todos' }; }
+  const n = 50, r = await api.historico({ de: S.hist.linhas.length, n, grupo: S.hist.grupo });
+  S.hist.linhas.push(...r); if (r.length < n) S.hist.fim = true; S.histOk = true;
+}
+function quandoHist(iso) {
+  const d = new Date(iso), hoje = new Date(), h = pad(d.getHours()) + ':' + pad(d.getMinutes());
+  if (key(d) === key(hoje)) return 'hoje ' + h;
+  const ont = new Date(hoje); ont.setDate(hoje.getDate() - 1);
+  return (key(d) === key(ont) ? 'ontem ' : pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + ' ') + h;
+}
+function histHtml() {
+  const H = S.hist, ico = { INSERT: 'add_circle', UPDATE: 'edit', DELETE: 'delete', ZERAR: 'warning' };
+  const verbo = { INSERT: 'criou', UPDATE: 'alterou', DELETE: 'excluiu' };
+  const item = h => {
+    const o = TAB_HIST[h.tabela] || 'o item';
+    const frase = h.acao === 'ZERAR' ? `<b>${esc(h.quem)}</b>: ${esc(h.titulo)}` : `<b>${esc(h.quem || 'Sistema')}</b> ${verbo[h.acao] || h.acao} ${o} <b>“${esc(h.titulo || '')}”</b>`;
+    const meta = [h.unidade_nome, h.data_ref && (/^\d{4}-/.test(h.data_ref) ? fmtBR(h.data_ref) : h.data_ref)].filter(Boolean).map(esc).join(' · ');
+    const mud = h.mudancas ? `<ul class="hmud">${Object.entries(h.mudancas).map(([c, [x, y]]) => `<li><span>${esc(CAMPO[c] || c)}:</span> ${esc(fmtVal(c, x))} <i>→</i> <b>${esc(fmtVal(c, y))}</b></li>`).join('')}</ul>` : '';
+    return `<div class="hitem ${h.acao}"><span class="hic">${ic(ico[h.acao] || 'info')}</span><div class="htxt"><div>${frase}</div>${meta ? `<small>${meta}</small>` : ''}${mud}</div><time>${esc(quandoHist(h.criado_em))}</time></div>`;
+  };
+  return `<div class="treehead"><h3>Histórico de alterações ${inf('a_historico')}</h3><button class="btn" data-hist="atualizar">${ic('refresh')} Atualizar</button></div>
+    <div class="tabs hfiltro" role="group" aria-label="Filtrar">${[['todos', 'Tudo'], ['atividades', 'Atividades'], ['marcos', 'Marcos'], ['estrutura', 'Estrutura']].map(([k, n]) => `<button type="button" data-hist="${k}" aria-selected="${H.grupo === k}">${n}</button>`).join('')}</div>
+    <div class="hlista">${H.linhas.map(item).join('') || '<p class="empty">Nada registrado ainda. As próximas alterações aparecem aqui.</p>'}</div>
+    ${H.fim ? '' : `<div style="margin-top:12px"><button class="btn" data-hist="mais">Ver mais</button></div>`}`;
+}
+
+function msgSenha(m, senha) { return `Olá, ${m.nome}! A sua senha do ${cfg.NOME || 'Nittei'} foi redefinida.\nEntre com o e-mail ${m.email} e esta senha temporária: ${senha}\nO app vai pedir para você criar uma senha nova.`; }
+function mostrarSenha(m, senha) {
+  S.senhaTmp = { m, senha };
+  $('senhaT').textContent = `Senha temporária de ${m.nome}`;
+  $('senhaV').textContent = senha;
+  $('senhaDlg').showModal();
 }
 
 /* ---- janela de criar/editar tipo ou divisão ---- */
@@ -1252,7 +1558,7 @@ function csv() {
 }
 
 /* ---------------- login ---------------- */
-function abrirLogin(modo = 'entrar', convite = '') {
+function abrirLogin(modo = 'entrar', convite = '', aviso = '') {
   const B = $('loginBody');
   if (DEMO) {
     $('loginT').textContent = 'Entrar (demonstração)';
@@ -1264,8 +1570,8 @@ function abrirLogin(modo = 'entrar', convite = '') {
   if (!cadastro && modo === 'criar') modo = 'entrar';
   const tabs = cadastro ? `<div class="tabs"><button type="button" data-lm="entrar" aria-selected="${modo === 'entrar'}">Entrar</button><button type="button" data-lm="criar" aria-selected="${modo === 'criar'}">Primeiro acesso</button></div>` : '<p class="hint" style="margin:0;display:block">Use o e-mail e a senha que o administrador criou para você.</p>';
   if (modo === 'nova') {
-    $('loginT').textContent = 'Nova senha';
-    B.innerHTML = `<form id="fLogin" data-modo="nova"><label>Nova senha<input id="lSenha" type="password" required minlength="6" autocomplete="new-password"></label><p class="erro" id="lErro" hidden></p><div class="ok"><button class="btn main">Salvar senha</button></div></form>`;
+    $('loginT').textContent = aviso ? 'Crie a sua nova senha' : 'Nova senha';
+    B.innerHTML = `<form id="fLogin" data-modo="nova">${aviso ? `<p class="hint" style="margin:0;display:block">${esc(aviso)}</p>` : ''}<label>Nova senha<input id="lSenha" type="password" required minlength="6" autocomplete="new-password"></label><p class="erro" id="lErro" hidden></p><div class="ok"><button class="btn main">Salvar senha</button></div></form>`;
   } else if (modo === 'esqueci') {
     $('loginT').textContent = 'Recuperar senha';
     B.innerHTML = `<form id="fLogin" data-modo="esqueci"><label>E-mail<input id="lEmail" type="email" required autocomplete="email"></label><p class="erro" id="lErro" hidden></p><p class="ok-msg" id="lOk" hidden></p><div class="ok"><button type="button" class="btn" data-lm="entrar">Voltar</button><button class="btn main">Enviar link</button></div></form>`;
@@ -1277,7 +1583,8 @@ function abrirLogin(modo = 'entrar', convite = '') {
       ${modo === 'criar' ? `<label><span class="lt">Código do convite ${inf('login_convite')}</span><input id="lConvite" required autocomplete="off" maxlength="14" value="${esc(convite)}" style="text-transform:uppercase"></label>` : ''}
       <label>Senha<input id="lSenha" type="password" required minlength="6" autocomplete="${modo === 'criar' ? 'new-password' : 'current-password'}"></label>
       <p class="erro" id="lErro" hidden></p><p class="ok-msg" id="lOk" hidden></p>
-      <div class="ok">${modo === 'entrar' ? '<button type="button" class="linkbtn" data-lm="esqueci" style="margin-right:auto">Esqueci a senha</button>' : ''}<button class="btn main">${modo === 'criar' ? 'Criar minha conta' : 'Entrar'}</button></div></form>`;
+      ${modo === 'entrar' && !cfg.RECUPERAR_POR_EMAIL ? '<p class="hint" style="margin:0;display:block">Esqueceu a senha? Peça ao administrador para redefinir.</p>' : ''}
+      <div class="ok">${modo === 'entrar' && cfg.RECUPERAR_POR_EMAIL ? '<button type="button" class="linkbtn" data-lm="esqueci" style="margin-right:auto">Esqueci a senha</button>' : ''}<button class="btn main">${modo === 'criar' ? 'Criar minha conta' : 'Entrar'}</button></div></form>`;
   }
   if (!$('login').open) $('login').showModal();
 }
@@ -1295,7 +1602,7 @@ async function enviarLogin(e) {
       if (logou) { $('login').close(); toast('Conta criada.'); }
       else { okm.textContent = 'Conta criada! Confirme seu e-mail pelo link que enviamos e depois entre.'; okm.hidden = false; }
     } else if (modo === 'esqueci') { await api.reset(email); okm.textContent = 'Se este e-mail tiver conta, enviamos um link para criar nova senha.'; okm.hidden = false; }
-    else if (modo === 'nova') { await api.novaSenha(senha); $('login').close(); toast('Senha alterada.'); }
+    else if (modo === 'nova') { await api.novaSenha(senha); $('login').close(); toast('Senha alterada.'); await aposAuth(); }
   } catch (x) { erro.textContent = msgErro(x); erro.hidden = false; }
   btn.disabled = false;
 }
@@ -1304,6 +1611,7 @@ async function aposAuth() {
   await carregarEu();
   S.membrosOk = false;
   render();
+  if (S.sessao?.trocar && !DEMO && !$('login').open) abrirLogin('nova', '', 'O administrador redefiniu a sua senha. Crie agora uma senha só sua para continuar.');
 }
 
 /* ---------------- eventos ---------------- */
@@ -1329,6 +1637,23 @@ function bind() {
   $('loginX').onclick = () => $('login').close();
   document.addEventListener('click', e => { const b = e.target.closest('.info'); if (!b) return; e.preventDefault(); e.stopPropagation(); abrirAjuda(b.dataset.ajuda); }, true);
   $('ajudaOk').onclick = () => $('ajuda').close();
+  // instalar como aplicativo (PWA)
+  let promptInstalar = null;
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); promptInstalar = e; $('instalar').hidden = false; });
+  addEventListener('appinstalled', () => { promptInstalar = null; $('instalar').hidden = true; toast('Nittei instalado.'); });
+  if (ios && !standalone) $('instalar').hidden = false;
+  $('instalar').onclick = async () => { if (promptInstalar) { promptInstalar.prompt(); await promptInstalar.userChoice; promptInstalar = null; $('instalar').hidden = true; } else abrirAjuda('instalar_ios'); };
+  $('resumo').onclick = abrirResumo;
+  $('resumoX').onclick = () => $('resumoDlg').close();
+  $('resumoDlg').addEventListener('click', e => { if (e.target === $('resumoDlg')) $('resumoDlg').close(); });
+  $('resSem').onchange = gerarResumo; $('resMarcos').onchange = gerarResumo;
+  $('resCp').onclick = async () => { try { await navigator.clipboard.writeText($('resTxt').value); toast('Resumo copiado.'); } catch { toast('Não foi possível copiar. Use o botão do WhatsApp.', true); } };
+  $('resWa').onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent($('resTxt').value), '_blank', 'noopener');
+  $('senhaOk').onclick = () => { S.senhaTmp = null; $('senhaDlg').close(); };
+  $('senhaCp').onclick = async () => { const t = S.senhaTmp; if (!t) return; try { await navigator.clipboard.writeText(msgSenha(t.m, t.senha)); toast('Mensagem copiada.'); } catch { toast('Não foi possível copiar. Use o WhatsApp.', true); } };
+  $('senhaWa').onclick = () => { const t = S.senhaTmp; if (t) window.open('https://wa.me/?text=' + encodeURIComponent(msgSenha(t.m, t.senha)), '_blank', 'noopener'); };
   $('unForm').onsubmit = enviarUn;
   $('itForm').onsubmit = enviarIt;
   $('itCancel').onclick = () => $('itDlg').close();
@@ -1339,6 +1664,10 @@ function bind() {
   $('novoDia').onclick = () => { $('dia').close(); abrirForm({ data: S.sel }); };
   $('novo').onclick = () => abrirForm();
   $('csv').onclick = csv;
+  $('folha').onclick = abrirFolha;
+  $('fhGo').onclick = gerarFolha;
+  $('fhX').onclick = () => $('folhaDlg').close();
+  $('folhaDlg').addEventListener('click', e => { if (e.target === $('folhaDlg')) $('folhaDlg').close(); });
   $('busca').oninput = e => { S.busca = e.target.value; lista(); };
   $('cancelar').onclick = () => $('dlg').close();
   $('form').onsubmit = enviarForm;
@@ -1394,9 +1723,17 @@ function bind() {
   /* administração */
   const val = s => document.querySelector(s)?.value.trim();
   $('permView').addEventListener('click', async e => {
-    const t = e.target.closest('[data-tab]'); if (t) { S.admTab = t.dataset.tab; S.membrosOk = false; S.forcaAdm = true; return admin(); }
+    const t = e.target.closest('[data-tab]'); if (t) { S.admTab = t.dataset.tab; S.membrosOk = false; S.histOk = false; S.forcaAdm = true; return admin(); }
     const rm = e.target.closest('[data-rm]');
     if (rm) { const m = S.membros.find(x => x.email === rm.dataset.rm); if ((await ask('Remover pessoa', `Remover ${m?.nome || ''}? Ela perde o acesso de edição.`, [{ t: 'Remover', cls: 'bad' }, { t: 'Cancelar' }])) === 0) acao(() => api.delMembro(rm.dataset.rm), 'Pessoa removida.', { membros: true, base: false }); return; }
+    const rs = e.target.closest('[data-reset]');
+    if (rs) {
+      const m = S.membros.find(x => x.email === rs.dataset.reset); if (!m) return;
+      if ((await ask('Redefinir senha', `Criar uma senha temporária para ${m.nome}? A senha atual deixa de funcionar e ela será desconectada. No próximo acesso o app pede para criar uma nova senha.`, [{ t: 'Redefinir', cls: 'bad' }, { t: 'Cancelar' }])) !== 0) return;
+      const senha = gerarSenha();
+      try { await api.redefinirSenha(m.email, senha); mostrarSenha(m, senha); } catch (x) { toast(msgErro(x), true); }
+      return;
+    }
     const cp = e.target.closest('[data-cp-conv]');
     if (cp) { const m = S.membros.find(x => x.email === cp.dataset.cpConv); if (m) { try { await navigator.clipboard.writeText(msgConvite(m)); toast('Convite copiado. Cole no WhatsApp ou e-mail.'); } catch { toast('Não foi possível copiar. Use o botão WhatsApp.', true); } } return; }
     const wa = e.target.closest('[data-wa-conv]');
@@ -1413,6 +1750,17 @@ function bind() {
     if (ue) { abrirUn({ id: ue.dataset.unEd }); return; }
     const du = e.target.closest('[data-del-un]');
     if (du) { const u = U(du.dataset.delUn); if ((await ask('Excluir calendário', `Excluir "${u?.nome}" e TODAS as atividades dele? Não dá para desfazer.`, [{ t: 'Excluir tudo', cls: 'bad' }, { t: 'Cancelar' }])) === 0) acao(() => api.delUn(du.dataset.delUn), 'Calendário excluído.', { membros: true }); return; }
+    const hb = e.target.closest('[data-hist]');
+    if (hb) {
+      const k = hb.dataset.hist;
+      try {
+        if (k === 'mais') await carregarHist(false);
+        else { if (k !== 'atualizar') S.hist = { ...S.hist, grupo: k }; await carregarHist(true); }
+        S.forcaAdm = true; admin();
+      } catch (x) { toast(msgErro(x), true); }
+      return;
+    }
+    if (e.target.closest('[data-cp]')) { copiarAno(); return; }
     if (e.target.closest('#zGo')) { zerarAgora(); return; }
     const dd_ = e.target.closest('[data-dado]');
     if (dd_) { try { await baixarBackup(); toast('Cópia baixada.'); } catch (x) { toast(msgErro(x), true); } return; }
@@ -1470,6 +1818,7 @@ function bind() {
 
 /* ---------------- início ---------------- */
 async function iniciar() {
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !DEMO) navigator.serviceWorker.register('sw.js').catch(() => {});
   const tema = store.get('agenda-tema', null);
   if (tema) document.documentElement.dataset.theme = tema;
   bind();
@@ -1487,6 +1836,7 @@ async function iniciar() {
     api.assinar(() => carregar({ base: true }));
   }
   await carregarEu();
+  if (S.sessao?.trocar && !DEMO) abrirLogin('nova', '', 'O administrador redefiniu a sua senha. Crie agora uma senha só sua para continuar.');
   const cv = new URLSearchParams(location.search).get('convite');
   if (cv && !DEMO) {
     history.replaceState(null, '', location.pathname);

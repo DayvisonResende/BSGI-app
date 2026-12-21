@@ -65,13 +65,14 @@ Entrega técnica: novas colunas/tabelas em `supabase/schema.sql` (sem apagar dad
 - Corrigir na entrada o que a folha tem de inconsistente: dia da semana faltando ou errado, "13 a 19" contra "14 a 20 de dezembro", horários sem atividade (4 e 10 de agosto), erros de digitação.
 - Lista de dúvidas encontradas na transcrição para as líderes confirmarem.
 - ✅ **Importar planilha** (CSV): Admin → Importar, com pré-visualização e sem duplicar. Transcrição em `dados/calendario-2027.csv`; dúvidas em `dados/LEIA-ME-2027.md`.
-- 💡 "Copiar ano anterior" (falta).
+- ✅ **Copiar um ano para outro** (Admin → Importar e dados): atividades, períodos e orientações, mantendo o dia da semana ou a data.
+- ✅ O importador aceita cabeçalhos flexíveis e o arquivo que a Lista exporta.
 
 **Depende de (⏳):** fases 1 e 2 e a confirmação dos dados.
 
 ---
 
-## Fase 4 — Folha impressa / PDF no formato atual 🔜
+## Fase 4 — Folha impressa / PDF no formato atual ✅ (botão "Folha em PDF" na Lista; falta só validar com as líderes o que querem diferente)
 Objetivo: as líderes geram a folha do mês **direto do app**, sem refazer a planilha.
 - Todos os dias do mês, inclusive os vazios, com dia da semana.
 - Domingos em vermelho, faixas de período, feriados em amarelo.
@@ -82,6 +83,7 @@ Objetivo: as líderes geram a folha do mês **direto do app**, sem refazer a pla
 ---
 
 ## Fase 5 — Uso diário pelas líderes
+✅ Já feito: **histórico de alterações** (Admin → Histórico), **instalar no celular (PWA)**, **resumo da semana para o WhatsApp** (tela Próximas), convites para criar contas, papéis (DEV / Administrador / Manutenção), "Minha conta", **redefinição de senha pelo administrador** (senha temporária; o app exige trocar no próximo acesso).
 - **Primeiro acesso guiado:** convite com link, tela explicando como entrar e lançar.
 - **Permissões por nível:** cada líder edita o próprio nível e os de baixo.
 - **Histórico de alterações:** quem criou/alterou/excluiu e quando. É importante com várias pessoas editando.
@@ -92,6 +94,7 @@ Objetivo: as líderes geram a folha do mês **direto do app**, sem refazer a pla
 ---
 
 ## Fase 6 — Publicação e manutenção
+✅ Site publicado no **GitHub Pages** (sem domínio próprio ainda; para ter um, é só configurar em Settings → Pages do repositório, sem mudar código).
 - Publicar o site (GitHub Pages, Netlify ou Vercel), de graça.
 - Ajustar Site URL / Redirect URLs do Supabase para o endereço publicado.
 - **Atenção ao plano gratuito do Supabase:** o projeto é **pausado após 7 dias sem uso** e **não tem backup automático**. Prever:

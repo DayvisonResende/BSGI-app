@@ -412,7 +412,7 @@ summary .info{margin-left:4px}
 @media(max-width:700px){.twocol .treehead{flex-wrap:nowrap}.twocol .treehead .btn{flex:none;min-height:42px;padding:0 14px}}
 
 /* ===== menu da Administração ===== */
-#admTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-width:860px}
+#admTabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;max-width:1000px}
 #admTabs button{display:flex;align-items:center;justify-content:center;gap:8px;padding:0 12px;min-height:52px}
 #admTabs .ts{display:none}
 @media(max-width:700px){
@@ -449,3 +449,53 @@ summary .info{margin-left:4px}
 
 .chk .dot{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:7px;vertical-align:middle;box-shadow:inset 0 0 0 1px #0003}
 #fTipo{display:flex;flex-wrap:wrap;gap:8px}
+
+/* ===== redefinir senha ===== */
+.conv.ok .btn{margin-left:auto;min-height:40px;padding:0 12px;font-size:15px;display:inline-flex;align-items:center;gap:4px;color:var(--acc);font-weight:700}
+.senhabox{background:var(--panel);border:2px dashed var(--line);border-radius:12px;padding:14px;text-align:center}
+.senhabox code{font-size:30px;font-weight:700;letter-spacing:.14em;word-break:break-all}
+
+/* ===== copiar ano / resumo ===== */
+.copybox{background:var(--panel);border-radius:14px;padding:14px 16px;display:grid;gap:10px;margin-top:8px}
+.copybox .ck{align-items:flex-start;min-height:0}
+.copybox .ck input{margin-top:3px}
+.restxt{width:100%;font:16px/1.45 "Atkinson Hyperlegible",system-ui,sans-serif;padding:12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical}
+#resumoDlg{width:min(620px,94vw)}
+#resumoDlg .row .fld{flex:1 1 180px}
+
+/* ===== histórico ===== */
+.hfiltro{margin:6px 0 12px;display:flex;flex-wrap:wrap;gap:8px}
+.hfiltro button{min-height:40px;padding:0 14px;font-size:15px}
+.hlista{display:grid;gap:8px}
+.hitem{display:flex;gap:10px;align-items:flex-start;background:var(--panel);border-radius:12px;padding:10px 12px;border-left:5px solid var(--line)}
+.hitem.INSERT{border-left-color:var(--good)}
+.hitem.UPDATE{border-left-color:var(--acc)}
+.hitem.DELETE,.hitem.ZERAR{border-left-color:var(--bad)}
+.hic{color:var(--soft);display:flex;padding-top:2px}
+.htxt{flex:1 1 auto;min-width:0}
+.htxt small{display:block;color:var(--soft)}
+.hmud{margin:6px 0 0;padding-left:18px;font-size:15px}
+.hmud span{color:var(--soft)}
+.hmud i{font-style:normal;color:var(--soft)}
+.hitem time{flex:none;color:var(--soft);font-size:14px;white-space:nowrap}
+@media(max-width:700px){#admTabs{gap:4px}#admTabs button{font-size:12px;padding:6px 2px}.hitem{flex-wrap:wrap}.hitem time{width:100%;padding-left:34px}}
+#resumoDlg .fld{display:grid;gap:4px}
+#resumoDlg .fld select{width:100%}
+#folhaDlg{width:min(560px,94vw)}#folhaDlg .fld{display:grid;gap:4px}#folhaDlg .fld select{width:100%}#folhaDlg .dhead h3{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+
+/* ===== caixas que abrem e fecham: mostrar que são clicáveis ===== */
+.orient{border:2px solid var(--line);border-radius:12px;padding:0 14px}
+.orient summary{list-style:none;cursor:pointer;user-select:none;background:none}
+.orient summary::-webkit-details-marker{display:none}
+.orient summary::after{content:'expand_more';font-family:'Material Symbols Outlined';font-size:28px;line-height:1;margin-left:auto;color:var(--acc);font-feature-settings:'liga';transition:transform .15s}
+.orient[open] summary::after{transform:rotate(180deg)}
+@media (hover:hover){.orient:not([open]):hover{background:color-mix(in srgb,var(--acc) 7%,var(--panel))}}
+.orient[open] summary{border-bottom:1px solid var(--line);margin-bottom:8px}
+.nivdet summary{list-style:none;cursor:pointer}
+.nivdet summary::-webkit-details-marker{display:none}
+.nivdet summary::after{content:'expand_more';font-family:'Material Symbols Outlined';font-size:28px;line-height:1;margin-left:auto;color:var(--acc);font-feature-settings:'liga';transition:transform .15s}
+.nivdet[open] summary::after{transform:rotate(180deg)}
+.impav summary{list-style:none;cursor:pointer}
+.impav summary::-webkit-details-marker{display:none}
+.impav summary::after{content:'expand_more';font-family:'Material Symbols Outlined';font-size:24px;line-height:1;margin-left:auto;font-feature-settings:'liga'}
+.impav[open] summary::after{transform:rotate(180deg)}

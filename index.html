@@ -6,11 +6,16 @@
 <title>Nittei</title>
 <meta name="description" content="Nittei — agenda de atividades da comunidade, por unidade.">
 <meta name="theme-color" content="#173a5e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nittei">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%23173a5e'/%3E%3Crect x='18' y='26' width='64' height='56' rx='8' fill='%23fff'/%3E%3Crect x='18' y='26' width='64' height='16' rx='8' fill='%23f2b300'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400..700,0..1,0&display=block">
-<link rel="stylesheet" href="style.css?v=28">
+<link rel="stylesheet" href="style.css?v=37">
 </head>
 <body>
 
@@ -24,6 +29,7 @@
     </div>
     <div class="hr">
       <div class="views" role="group" aria-label="Modo de visualização" id="views"></div>
+      <button id="instalar" class="icon" hidden aria-label="Instalar o app no celular" title="Instalar o app"><span class="material-symbols-outlined" aria-hidden="true">install_mobile</span></button>
       <button id="tema" class="icon" aria-label="Alternar tema claro/escuro" title="Tema"><span class="material-symbols-outlined" aria-hidden="true">contrast</span></button>
       <button id="conta" class="hbtn" hidden aria-label="Minha conta" title="Minha conta"><span class="material-symbols-outlined" aria-hidden="true">account_circle</span><span class="lbl"> Minha conta</span></button>
       <button id="entrar" class="hbtn"><span class="material-symbols-outlined" aria-hidden="true">login</span><span class="lbl"> Entrar</span></button>
@@ -67,6 +73,7 @@
   <section id="listView" hidden>
     <div class="search">
       <input id="busca" type="search" placeholder="Procurar atividade, local ou responsável" aria-label="Procurar">
+      <button class="btn" id="folha"><span class="material-symbols-outlined" aria-hidden="true">picture_as_pdf</span> Folha em PDF</button>
       <button class="btn" id="csv"><span class="material-symbols-outlined" aria-hidden="true">download</span> Baixar planilha</button>
     </div>
     <div class="scroll">
@@ -78,7 +85,7 @@
   </section>
 
   <section id="proxView" hidden>
-    <h2 class="sec">Próximos 60 dias</h2>
+    <div class="treehead"><h2 class="sec" style="margin:0">Próximos 60 dias</h2><button class="btn" id="resumo"><span class="material-symbols-outlined" aria-hidden="true">share</span> Resumo da semana</button></div>
     <div id="prox"></div>
   </section>
 </div>
@@ -196,6 +203,50 @@
   </div>
 </dialog>
 
+<!-- Folha mensal (PDF) -->
+<dialog id="folhaDlg" aria-labelledby="folhaT">
+  <div class="loginbox">
+    <div class="dhead"><h3 id="folhaT">Folha mensal em PDF <button type="button" class="info" data-ajuda="a_folha" aria-label="O que é isto?" title="O que é isto?"><span class="material-symbols-outlined" aria-hidden="true">info</span></button></h3><button class="btn" id="fhX" aria-label="Fechar"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
+    <label class="fld"><span>Calendário</span><select id="fhUn"></select></label>
+    <label class="ck"><input type="checkbox" id="fhAbaixo"><span>Incluir também as unidades que estão dentro dele</span></label>
+    <label class="fld" id="fhDivL"><span>Divisão</span><select id="fhDiv"></select></label>
+    <div class="two"><label class="fld"><span>Mês</span><select id="fhMes"></select></label><label class="fld"><span>Ano</span><select id="fhAno"></select></label></div>
+    <label class="ck"><input type="checkbox" id="fhOri" checked><span>Orientações do mês no rodapé</span></label>
+    <label class="ck"><input type="checkbox" id="fhCom" checked><span>Datas comemorativas no rodapé</span></label>
+    <label class="ck"><input type="checkbox" id="fhDet"><span>Mostrar local e responsável de cada atividade</span></label>
+    <div class="ok"><button class="btn main" id="fhGo"><span class="material-symbols-outlined" aria-hidden="true">picture_as_pdf</span> Abrir a folha</button></div>
+  </div>
+</dialog>
+
+<!-- Resumo da semana -->
+<dialog id="resumoDlg" aria-labelledby="resumoT">
+  <div class="loginbox">
+    <div class="dhead"><h3 id="resumoT">Resumo da semana</h3><button class="btn" id="resumoX" aria-label="Fechar"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
+    <label class="fld"><span>Semana</span><select id="resSem"><option value="0">Esta semana</option><option value="1">Próxima semana</option><option value="2">Daqui a 2 semanas</option></select></label>
+    <label class="ck"><input type="checkbox" id="resMarcos" checked><span>Incluir feriados e períodos</span></label>
+    <p class="hint" style="display:block;margin:0">Respeita o calendário, a divisão e os tipos que você escolheu na tela. Pode editar o texto antes de enviar.</p>
+    <textarea id="resTxt" rows="12" class="restxt"></textarea>
+    <div class="ok contabtns">
+      <button class="btn" id="resCp"><span class="material-symbols-outlined" aria-hidden="true">content_copy</span> Copiar</button>
+      <button class="btn main" id="resWa"><span class="material-symbols-outlined" aria-hidden="true">share</span> Enviar no WhatsApp</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Senha temporária -->
+<dialog id="senhaDlg" aria-labelledby="senhaT">
+  <div class="loginbox">
+    <h3 id="senhaT"></h3>
+    <p style="margin:0">Envie esta senha à pessoa por um canal seguro. <b>Ela só aparece agora.</b> Ao entrar, o app pede para criar uma nova senha.</p>
+    <div class="senhabox"><code id="senhaV"></code></div>
+    <div class="ok contabtns">
+      <button class="btn" id="senhaCp"><span class="material-symbols-outlined" aria-hidden="true">content_copy</span> Copiar mensagem</button>
+      <button class="btn" id="senhaWa"><span class="material-symbols-outlined" aria-hidden="true">share</span> WhatsApp</button>
+      <button class="btn main" id="senhaOk">Pronto</button>
+    </div>
+  </div>
+</dialog>
+
 <!-- Criar / editar unidade -->
 <dialog id="unDlg" aria-labelledby="unT">
   <form id="unForm" method="dialog">
@@ -247,7 +298,7 @@
 </dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=28"></script>
-<script src="app.js?v=28"></script>
+<script src="config.js?v=37"></script>
+<script src="app.js?v=37"></script>
 </body>
 </html>

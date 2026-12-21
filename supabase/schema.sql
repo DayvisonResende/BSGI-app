@@ -46,7 +46,9 @@
 --    • Versão 3  (MIGRAÇÃO v3): conta DEV de manutenção (invisível).
 --    • Versão 4  (MIGRAÇÃO v4): convites para criar contas pelo app.
 --    • Versão 5  (MIGRAÇÃO v5): zerar dados (somente DEV).
---    Novas mudanças no banco devem entrar como "MIGRAÇÃO v6" etc.,
+--    • Versão 6  (MIGRAÇÃO v6): redefinir senha pelo administrador.
+--    • Versão 7  (MIGRAÇÃO v7): histórico de alterações.
+--    Novas mudanças no banco devem entrar como "MIGRAÇÃO v8" etc.,
 --    no fim do arquivo (antes de ADMINISTRADOR).
 --
 --  SEGURANÇA: a chave "anon" pode ficar no front-end porque todas as
@@ -585,6 +587,157 @@ end $$;
 revoke all on function public.zerar_dados(text, text) from public, anon;
 grant execute on function public.zerar_dados(text, text) to authenticated;
 
+-- =====================================================================
+--  MIGRAÇÃO v6 — redefinir senha pelo administrador (sem e-mail)
+--  O administrador gera uma senha temporária para quem já tem conta.
+--  A pessoa entra com ela e o app pede para criar uma nova (marca
+--  "trocar_senha" nos dados da conta). Só administradores e DEV podem
+--  chamar; ninguém redefine a própria senha por aqui (use "Trocar senha");
+--  só o DEV redefine a senha de uma conta DEV.
+--  Atenção: a função grava a senha direto em auth.users (bcrypt via pgcrypto).
+--  Funciona, mas não é uma API oficial do Supabase; se um dia falhar, a
+--  alternativa oficial é uma Edge Function com a chave de serviço.
+-- =====================================================================
+create or replace function public.redefinir_senha(alvo text, nova text) returns void
+language plpgsql security definer set search_path = public, extensions, auth as $$
+declare
+  uid uuid;
+  papel_alvo text;
+begin
+  if not public.is_admin() then
+    raise exception 'Apenas administradores podem redefinir senhas.';
+  end if;
+  alvo := lower(trim(coalesce(alvo, '')));
+  if alvo = public.meu_email() then
+    raise exception 'Para a sua própria conta use "Trocar senha".';
+  end if;
+  if length(coalesce(nova, '')) < 6 then
+    raise exception 'A senha precisa ter pelo menos 6 caracteres.';
+  end if;
+  select papel into papel_alvo from public.membros where email = alvo;
+  if not found or (papel_alvo = 'dev' and not public.is_dev()) then
+    raise exception 'Pessoa não encontrada.';
+  end if;
+  select id into uid from auth.users where lower(email) = alvo;
+  if uid is null then
+    raise exception 'Esta pessoa ainda não criou a conta (envie o convite).';
+  end if;
+  update auth.users
+     set encrypted_password = crypt(nova, gen_salt('bf')),
+         raw_user_meta_data = coalesce(raw_user_meta_data, '{}'::jsonb) || jsonb_build_object('trocar_senha', true),
+         updated_at = now()
+   where id = uid;
+  delete from auth.sessions where user_id = uid;   -- desconecta onde estiver logada
+end $$;
+revoke all on function public.redefinir_senha(text, text) from public, anon;
+grant execute on function public.redefinir_senha(text, text) to authenticated;
+
+-- =====================================================================
+--  MIGRAÇÃO v7 — histórico de alterações (quem mudou o quê e quando)
+--  Um gatilho (trigger) em cada tabela de conteúdo grava uma linha em
+--  "historico" a cada criar / alterar / excluir. Só administradores leem.
+--  A conta DEV continua invisível: aparece como "Manutenção do sistema",
+--  sem e-mail. Registros com mais de 1 ano são apagados aos poucos.
+-- =====================================================================
+create table if not exists public.historico (
+  id           bigint generated always as identity primary key,
+  criado_em    timestamptz not null default now(),
+  quem         text,
+  quem_email   text,
+  tabela       text not null,
+  acao         text not null,
+  titulo       text,
+  unidade_nome text,
+  data_ref     text,
+  mudancas     jsonb
+);
+create index if not exists historico_criado_idx on public.historico (criado_em desc, id desc);
+
+alter table public.historico enable row level security;
+drop policy if exists historico_ler on public.historico;
+create policy historico_ler on public.historico for select to authenticated using (public.is_admin());
+grant select on public.historico to authenticated;
+
+create or replace function public.registrar_historico() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  j jsonb; velho jsonb; k text; mud jsonb := '{}'::jsonb;
+  em text := public.meu_email(); nome_ text; papel_ text; un uuid; unnome text;
+begin
+  if current_setting('app.sem_historico', true) = '1' then return null; end if;
+  if TG_OP = 'DELETE' then j := to_jsonb(OLD); else j := to_jsonb(NEW); end if;
+  if TG_OP = 'UPDATE' then
+    velho := to_jsonb(OLD);
+    for k in select jsonb_object_keys(j) loop
+      if k not in ('updated_at', 'created_at', 'criado_por') and (j -> k) is distinct from (velho -> k) then
+        mud := mud || jsonb_build_object(k, jsonb_build_array(velho -> k, j -> k));
+      end if;
+    end loop;
+    if mud = '{}'::jsonb then return null; end if;     -- nada mudou de fato
+  end if;
+  select m.nome, m.papel into nome_, papel_ from public.membros m where m.email = em;
+  un := case when TG_TABLE_NAME = 'unidades' then (j ->> 'id')::uuid else nullif(j ->> 'unidade_id', '')::uuid end;
+  select u.nome into unnome from public.unidades u where u.id = un;
+  insert into public.historico (quem, quem_email, tabela, acao, titulo, unidade_nome, data_ref, mudancas)
+  values (
+    case when papel_ = 'dev' then 'Manutenção do sistema' else coalesce(nome_, nullif(em, ''), 'Sistema') end,
+    case when papel_ = 'dev' then null else nullif(em, '') end,
+    TG_TABLE_NAME, TG_OP,
+    coalesce(j ->> 'titulo', j ->> 'texto', j ->> 'nome', j ->> 'sigla'),
+    unnome,
+    coalesce(j ->> 'data', j ->> 'data_ini',
+             case when j ? 'mes' and j ? 'dia' then lpad(j ->> 'dia', 2, '0') || '/' || lpad(j ->> 'mes', 2, '0') end,
+             j ->> 'ano'),
+    case when mud = '{}'::jsonb then null else mud end
+  );
+  if random() < 0.02 then
+    delete from public.historico where criado_em < now() - interval '1 year';
+  end if;
+  return null;
+end $$;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['atividades','periodos','comemorativas','orientacoes','unidades','niveis','tipos','divisoes']
+  loop
+    execute format('drop trigger if exists historico_%1$s on public.%1$s', t);
+    execute format('create trigger historico_%1$s after insert or update or delete on public.%1$s for each row execute function public.registrar_historico()', t);
+  end loop;
+end $$;
+
+-- zerar dados agora grava UMA linha no histórico (em vez de uma por item apagado)
+create or replace function public.zerar_dados(escopo text, confirmacao text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_dev() then
+    raise exception 'Apenas a conta DEV pode zerar os dados.';
+  end if;
+  if confirmacao is distinct from 'ZERAR' then
+    raise exception 'Confirmação inválida.';
+  end if;
+  if escopo not in ('conteudo', 'tudo') then
+    raise exception 'Escopo inválido.';
+  end if;
+  perform set_config('app.sem_historico', '1', true);
+  delete from public.atividades    where true;
+  delete from public.periodos      where true;
+  delete from public.comemorativas where true;
+  delete from public.orientacoes   where true;
+  if escopo = 'tudo' then
+    delete from public.permissoes where true;
+    delete from public.unidades   where true;
+    delete from public.niveis     where true;
+    delete from public.divisoes   where true;
+    delete from public.tipos      where true;
+  end if;
+  insert into public.historico (quem, tabela, acao, titulo)
+  values ('Manutenção do sistema', 'sistema', 'ZERAR',
+          case when escopo = 'tudo' then 'Todos os dados foram apagados' else 'O conteúdo do calendário foi apagado' end);
+end $$;
+revoke all on function public.zerar_dados(text, text) from public, anon;
+grant execute on function public.zerar_dados(text, text) to authenticated;
+
 -- ---------- ADMINISTRADOR --------------------------------------------
 -- >>> TROQUE pelo SEU e-mail. Depois crie a conta no app com este mesmo e-mail. <<<
 insert into public.membros (email, nome, papel)
@@ -628,10 +781,10 @@ update public.membros m
 -- end $$;
 
 -- ---------- VERIFICAÇÃO ----------------------------------------------
--- Deve listar 10 tabelas, todas com rls_ativo = true.
+-- Deve listar 11 tabelas, todas com rls_ativo = true.
 select c.relname as tabela, c.relrowsecurity as rls_ativo
 from pg_class c join pg_namespace n on n.oid = c.relnamespace
 where n.nspname = 'public'
   and c.relname in ('unidades','tipos','atividades','membros','permissoes',
-                    'niveis','divisoes','periodos','comemorativas','orientacoes')
+                    'niveis','divisoes','periodos','comemorativas','orientacoes','historico')
 order by 1;
