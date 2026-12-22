@@ -489,7 +489,8 @@ const S = {
   ano: t0.getFullYear(), mes: t0.getMonth(),
   view: pref.view || 'cal', sel: hojeK(),
   off: pref.off || [], busca: '', filtro: pref.filtro || 'all', abaixo: !!pref.abaixo, divisao: pref.divisao || '', ultimoTipo: pref.ultimoTipo || '',
-  admTab: 'pessoas', membros: [], membrosOk: false, carregando: true, erro: '', form: null, orientAberto: !matchMedia('(max-width:700px)').matches, forcaAdm: false
+  admTab: 'pessoas', membros: [], membrosOk: false, carregando: true, erro: '', form: null,
+  orientAberto: !matchMedia('(max-width:700px)').matches, filtrosAberto: !matchMedia('(max-width:700px)').matches, forcaAdm: false
 };
 const salvarPref = () => store.set('agenda-pref', { view: ['perm', 'marcos'].includes(S.view) ? 'cal' : S.view, off: S.off, filtro: S.filtro, abaixo: S.abaixo, divisao: S.divisao, ultimoTipo: S.ultimoTipo });
 
@@ -623,6 +624,8 @@ function render() {
   $('divisao').value = S.divisao; $('divisao').hidden = !S.divs.length;
   $('abaixoL').hidden = S.filtro === 'all' || !filhos(S.filtro).length;
   $('abaixo').checked = S.abaixo;
+  $('filtrosResumo').textContent = unNome(S.filtro === 'all' ? null : S.filtro) + (S.divs.length ? ' · ' + (S.divisao && DV(S.divisao) ? DV(S.divisao).sigla : 'Todas as divisões') : '');
+  $('filtrosBox').open = S.filtrosAberto;
   const pt = $('podeTag');
   if (!S.me) pt.hidden = true;
   else { pt.hidden = false; const p = S.filtro === 'all' ? editaveis().length > 0 : pode(S.filtro); pt.className = 'tag' + (p ? ' ok' : ''); pt.innerHTML = p ? ic('check_circle') + ' Você pode editar' : ic('visibility') + ' Somente leitura'; }
@@ -724,7 +727,7 @@ function cartao(e, tag) {
   return `<${tag} class="ev" ${tag === 'button' ? `data-d="${e.data < hojeK() ? hojeK() : e.data}"` : ''} style="border-color:${esc(t.cor)}">
     ${tempo}
     <div class="evinfo"><b>${esc(e.titulo)}</b><span class="tp" style="background:${esc(t.cor)};color:${txt(t.cor)}">${esc(t.nome)}</span>${e.divs.map(i => DV(i) ? `<span class="tp dv" style="background:${esc(DV(i).cor)};color:${txt(DV(i).cor)}">${esc(DV(i).sigla)}</span>` : '').join('')}
-    <div class="meta">${e.ate ? `<span class="mi">${ic('date_range')}${fmtCurto(e.data)} a ${fmtCurto(e.ate)}</span>` : ''}<span class="mi">${ic('church')}${esc(U(e.un)?.nome)}</span><span class="mi">${ic('location_on')}${esc(e.local) || 'Local a definir'}${e.modal ? ` · ${MODAL[e.modal]}` : ''}</span><span class="mi">${ic('person')}${esc(e.resp) || 'A definir'}</span>${e.real ? `<span class="mi">${ic('groups')}${esc(e.real)}</span>` : ''}</div>
+    <div class="meta">${e.ate ? `<span class="mi">${ic('date_range')}${fmtCurto(e.data)} a ${fmtCurto(e.ate)}</span>` : ''}<span class="mi">${ic('temple_buddhist')}${esc(U(e.un)?.nome)}</span><span class="mi">${ic('location_on')}${esc(e.local) || 'Local a definir'}${e.modal ? ` · ${MODAL[e.modal]}` : ''}</span><span class="mi">${ic('person')}${esc(e.resp) || 'A definir'}</span>${e.real ? `<span class="mi">${ic('groups')}${esc(e.real)}</span>` : ''}</div>
     ${e.desc ? `<div class="desc">${esc(e.desc)}</div>` : ''}</div>`;
 }
 
@@ -1173,7 +1176,11 @@ function moverAno(iso, para, modo) {
   const o = parse(iso);
   const t = new Date(para, o.getMonth(), o.getDate());
   if (t.getMonth() !== o.getMonth()) t.setDate(0);                       // 29/02 em ano sem bissexto
-  if (modo === 'semana') t.setDate(t.getDate() + ((o.getDay() - t.getDay() + 10) % 7) - 3);
+  if (modo === 'semana') {
+    t.setDate(t.getDate() + ((o.getDay() - t.getDay() + 10) % 7) - 3);
+    if (t.getFullYear() < para) t.setDate(t.getDate() + 7);              // nunca deixa cair no ano anterior...
+    else if (t.getFullYear() > para) t.setDate(t.getDate() - 7);         // ...nem no ano seguinte (mesmo dia da semana)
+  }
   return key(t);
 }
 async function copiarAno() {
@@ -1313,7 +1320,7 @@ function gerarResumo() {
   const ini = key(seg), fim = addDias(ini, 6), evs = visiveis();
   const nomeUn = S.filtro !== 'all' && U(S.filtro) ? U(S.filtro).nome : '';
   const dv = S.divisao && DV(S.divisao) ? DV(S.divisao).sigla : '';
-  let t = `📅 *Programação da semana* (${fmtCurto(ini)} a ${fmtCurto(fim)})${nomeUn ? `\n⛪ ${nomeUn}` : ''}${dv ? `\n🏷 ${dv}` : ''}\n`;
+  let t = `📅 *Programação da semana* (${fmtCurto(ini)} a ${fmtCurto(fim)})${nomeUn ? `\n🪷 ${nomeUn}` : ''}${dv ? `\n🏷 ${dv}` : ''}\n`;
   let alguma = false;
   for (let i = 0; i < 7; i++) {
     const k = addDias(ini, i), d = parse(k);
@@ -1533,7 +1540,7 @@ function quando(e) {
   return e.ate ? `${fmtBR(e.data)} a ${fmtBR(e.ate)} · ${h}` : `${DIAS[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]} · ${h}`;
 }
 function textoEv(e) {
-  return `*${e.titulo}*\n📅 ${quando(e)}\n📍 ${e.local || 'Local a definir'}${e.modal ? ' (' + MODAL[e.modal] + ')' : ''}\n👤 ${e.resp || 'A definir'}\n⛪ ${U(e.un)?.nome || ''}${e.desc ? '\n' + e.desc : ''}`;
+  return `*${e.titulo}*\n📅 ${quando(e)}\n📍 ${e.local || 'Local a definir'}${e.modal ? ' (' + MODAL[e.modal] + ')' : ''}\n👤 ${e.resp || 'A definir'}\n🪷 ${U(e.un)?.nome || ''}${e.desc ? '\n' + e.desc : ''}`;
 }
 function baixar(nome, conteudo, tipo) {
   const url = URL.createObjectURL(new Blob([conteudo], { type: tipo }));
@@ -1625,6 +1632,7 @@ function bind() {
   $('divisao').onchange = e => { S.divisao = e.target.value; salvarPref(); render(); };
   $('abaixo').onchange = e => { S.abaixo = e.target.checked; salvarPref(); render(); };
   $('orient').addEventListener('toggle', e => { S.orientAberto = e.target.open; });
+  $('filtrosBox').addEventListener('toggle', e => { S.filtrosAberto = e.target.open; });
   const mudaMes = n => { const d = new Date(S.ano, S.mes + n, 1); S.ano = d.getFullYear(); S.mes = d.getMonth(); carregar(); };
   $('prev').onclick = () => mudaMes(-1);
   $('next').onclick = () => mudaMes(1);

@@ -559,3 +559,7 @@ summary .info{margin-left:4px}
 
 .chip .tg{font-style:normal}
 @media(max-width:700px){.chip .tg{display:none}}
+
+/* ===== v47: acordeão "Filtros" (calendário + divisão) ===== */
+.filtros .unit{padding:10px 0 14px}
+.filtros[open] summary{margin-bottom:0}

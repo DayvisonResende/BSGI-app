@@ -17,8 +17,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
 <!-- Só os ícones que o app usa (33 KB). Ao usar um ícone NOVO, acrescente o nome em icon_names (ordem alfabética). -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400..700,0..1,0&amp;icon_names=account_circle,account_tree,add,calendar_month,celebration,check_circle,chevron_left,chevron_right,church,close,content_copy,contrast,database,date_range,delete,delete_forever,download,edit,event,event_available,expand_more,flag,folder_open,group,groups,history,hourglass_top,info,install_mobile,key,lightbulb,list,location_on,lock_reset,login,logout,palette,person,picture_as_pdf,refresh,schedule,settings,share,star,subdirectory_arrow_right,today,upcoming,upload,upload_file,visibility,warning&amp;display=block">
-<link rel="stylesheet" href="style.css?v=45">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400..700,0..1,0&amp;icon_names=account_circle,account_tree,add,calendar_month,celebration,check_circle,chevron_left,chevron_right,close,content_copy,contrast,database,date_range,delete,delete_forever,download,edit,event,event_available,expand_more,flag,folder_open,group,groups,history,hourglass_top,info,install_mobile,key,lightbulb,list,location_on,lock_reset,login,logout,palette,person,picture_as_pdf,refresh,schedule,settings,share,star,subdirectory_arrow_right,temple_buddhist,today,upcoming,upload,upload_file,visibility,warning&amp;display=block">
+<link rel="stylesheet" href="style.css?v=49">
 </head>
 <body>
 
@@ -48,13 +48,16 @@
 
 <main class="wrap" id="principal">
 <div id="agenda">
-  <div class="unit">
-    <label for="unidade">Calendário de:</label>
-    <select id="unidade"></select><button type="button" class="info" id="infoFiltros" data-ajuda="filtros" aria-label="O que é isto?" title="O que é isto?"><span class="material-symbols-outlined" aria-hidden="true">info</span></button>
-    <select id="divisao" aria-label="Filtrar por divisão"></select>
-    <span class="tag" id="podeTag"></span>
-    <label class="ck mini" id="abaixoL"><input type="checkbox" id="abaixo"><span>Incluir também as unidades abaixo</span></label>
-  </div>
+  <details class="orient filtros" id="filtrosBox">
+    <summary id="filtrosResumo"></summary>
+    <div class="unit">
+      <label for="unidade">Calendário de:</label>
+      <select id="unidade"></select><button type="button" class="info" id="infoFiltros" data-ajuda="filtros" aria-label="O que é isto?" title="O que é isto?"><span class="material-symbols-outlined" aria-hidden="true">info</span></button>
+      <select id="divisao" aria-label="Filtrar por divisão"></select>
+      <span class="tag" id="podeTag"></span>
+      <label class="ck mini" id="abaixoL"><input type="checkbox" id="abaixo"><span>Incluir também as unidades abaixo</span></label>
+    </div>
+  </details>
   <div class="bar">
     <div class="nav" id="nav">
       <button id="prev" aria-label="Mês anterior"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
@@ -304,7 +307,7 @@
 </dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=45"></script>
-<script src="app.js?v=45"></script>
+<script src="config.js?v=49"></script>
+<script src="app.js?v=49"></script>
 </body>
 </html>

@@ -1,0 +1,13 @@
+{
+  "name": "nittei",
+  "private": true,
+  "description": "Nittei — calendário de atividades da comunidade. App estático (HTML+CSS+JS) com Supabase.",
+  "type": "module",
+  "scripts": {
+    "test": "node tests/e2e.mjs",
+    "dev": "node -e \"const{servidor}=await import('./tests/navegador.mjs'); const {url}=await servidor(); console.log('Servindo em', url)\""
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
