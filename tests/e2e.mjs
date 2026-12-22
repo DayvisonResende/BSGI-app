@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { servidor, abreNavegador, RAIZ, espera } from './navegador.mjs';
 
 const { srv, url } = await servidor();
@@ -264,6 +265,105 @@ teste('PWA: manifesto válido e todos os ícones existem com o tamanho declarado
     assert.equal(`${w}x${h}`, ic.sizes, `${ic.src} tem ${w}x${h}, manifesto diz ${ic.sizes}`);
   }
   const resp = await fetch(url + '/sw.js'); assert.equal(resp.status, 200);
+});
+
+/* ------------------------------------------------------- peças compartilhadas (ui.js, tema.js, pwa.js) */
+teste('tema: o botão alterna claro/escuro e a escolha é lembrada', async () => {
+  await abrir();
+  const esperado = await nav.ev("return matchMedia('(prefers-color-scheme:dark)').matches ? 'light' : 'dark'");
+  await nav.ev("document.getElementById('tema').click(); await __t.pausa(100);");
+  assert.equal(await nav.ev("return document.documentElement.dataset.theme"), esperado);
+  await nav.cdp('Page.reload');
+  await nav.esperar("document.readyState==='complete' && document.getElementById('grid').children.length>0", 15000);
+  assert.equal(await nav.ev("return document.documentElement.dataset.theme"), esperado, 'o tema não foi lembrado depois de recarregar');
+});
+
+teste('janelinhas: fecham ao clicar no fundo; a da senha temporária NÃO (só aparece uma vez)', async () => {
+  await abrir();
+  const r = await nav.ev(`await __t.entrar('pr.marcos@demo'); document.getElementById('novo').click(); await __t.pausa(200);
+    const dlg=document.getElementById('dlg'); const abriu=dlg.open;
+    document.getElementById('fTitulo').dispatchEvent(new MouseEvent('click',{bubbles:true})); await __t.pausa(50); const seguiuAberta=dlg.open;   // clique DENTRO não fecha
+    dlg.dispatchEvent(new MouseEvent('click',{bubbles:true})); await __t.pausa(100);                                                            // clique no FUNDO fecha
+    const fechou=!dlg.open;
+    await __t.ir('perm'); await __t.aba('pessoas');
+    document.querySelector('[data-reset="ana@demo"]').click(); await __t.pausa(300);
+    [...document.querySelectorAll('#askB .btn')].find(b=>b.textContent==='Redefinir').click(); await __t.pausa(500);
+    const sd=document.getElementById('senhaDlg'); const senhaAbriu=sd.open; const tam=document.getElementById('senhaV').textContent.length;
+    sd.dispatchEvent(new MouseEvent('click',{bubbles:true})); await __t.pausa(100); const senhaSeguiu=sd.open;
+    document.getElementById('senhaOk').click(); await __t.pausa(100);
+    return JSON.stringify({abriu,seguiuAberta,fechou,senhaAbriu,tam,senhaSeguiu,senhaFechouNoBotao:!sd.open})`);
+  assert.deepEqual(JSON.parse(r), { abriu: true, seguiuAberta: true, fechou: true, senhaAbriu: true, tam: 10, senhaSeguiu: true, senhaFechouNoBotao: true });
+});
+
+teste('ajuda ⓘ: abre com o texto certo e fecha no botão ou no fundo', async () => {
+  await abrir();
+  const r = await nav.ev(`document.querySelector('[data-ajuda=filtros]').click(); await __t.pausa(200);
+    const d=document.getElementById('ajuda'); const t=document.getElementById('ajudaT').textContent; const abriu=d.open;
+    document.getElementById('ajudaOk').click(); await __t.pausa(100); const fechouBotao=!d.open;
+    document.querySelector('[data-ajuda=filtros]').click(); await __t.pausa(200); d.dispatchEvent(new MouseEvent('click',{bubbles:true})); await __t.pausa(100);
+    return JSON.stringify({t,abriu,fechouBotao,fechouFundo:!d.open})`);
+  assert.deepEqual(JSON.parse(r), { t: 'Como escolher o calendário', abriu: true, fechouBotao: true, fechouFundo: true });
+});
+
+teste('WhatsApp e "copiar": convite, senha temporária e detalhe da atividade', async () => {
+  await abrir();
+  await nav.ev(`window.__aberto=[]; window.open=u=>{window.__aberto.push(u); return null};
+    window.__copiado=[]; Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{window.__copiado.push(t)}},configurable:true});`);
+  const r = await nav.ev(`await __t.entrar('pr.marcos@demo'); await __t.ir('perm'); await __t.aba('pessoas');
+    document.getElementById('mNome').value='Teste Zap'; document.getElementById('mEmail').value='zap@teste.com'; document.getElementById('fMembro').requestSubmit(); await __t.pausa(800);
+    document.querySelector('[data-cp-conv="zap@teste.com"]').click(); await __t.pausa(200);
+    document.querySelector('[data-wa-conv="zap@teste.com"]').click(); await __t.pausa(100);
+    document.querySelector('[data-reset="ana@demo"]').click(); await __t.pausa(300);
+    [...document.querySelectorAll('#askB .btn')].find(b=>b.textContent==='Redefinir').click(); await __t.pausa(500);
+    document.getElementById('senhaCp').click(); await __t.pausa(200); document.getElementById('senhaWa').click(); await __t.pausa(100); document.getElementById('senhaOk').click();
+    await __t.ir('cal'); const dia=[...document.querySelectorAll('#grid .day:not(.out)')].find(d=>d.querySelector('.chip')); dia.click(); await __t.pausa(300);
+    document.querySelector('#detail [data-share]').click(); await __t.pausa(100);
+    return JSON.stringify({copiado:window.__copiado, aberto:window.__aberto, toasts:[...document.querySelectorAll('.toast')].map(t=>t.textContent)})`);
+  const j = JSON.parse(r);
+  assert.equal(j.copiado.length, 2, 'copiou ' + j.copiado.length);
+  assert.match(j.copiado[0], /zap@teste\.com/); assert.match(j.copiado[0], /Código do convite: [A-Z0-9]{4}-[A-Z0-9]{4}/);
+  assert.match(j.copiado[1], /senha temporária: [A-Z0-9]{10}/);
+  assert.equal(j.aberto.length, 3, 'abriu ' + j.aberto.length);
+  assert.ok(j.aberto.every(u => u.startsWith('https://wa.me/?text=')));
+  assert.match(decodeURIComponent(j.aberto[0]), /zap@teste\.com/);
+  assert.match(decodeURIComponent(j.aberto[1]), /senha temporária/);
+  assert.match(decodeURIComponent(j.aberto[2]), /📅/);
+  assert.ok(j.toasts.some(t => /Convite copiado/.test(t)) && j.toasts.some(t => /Mensagem copiada/.test(t)), 'avisos: ' + j.toasts);
+});
+
+teste('copiar sem permissão do navegador mostra aviso de erro (não quebra)', async () => {
+  await abrir();
+  const r = await nav.ev(`Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{throw new Error('negado')}},configurable:true});
+    await __t.entrar('pr.marcos@demo'); await __t.ir('prox'); document.getElementById('resumo').click(); await __t.pausa(300);
+    document.getElementById('resCp').click(); await __t.pausa(200);
+    return [...document.querySelectorAll('.toast')].map(t=>t.className+'|'+t.textContent).join(' || ')`);
+  assert.match(r, /toast err\|Não foi possível copiar/);
+});
+
+teste('instalar o app (PWA): o botão aparece quando o navegador oferece e chama o instalador', async () => {
+  await abrir();
+  await espera(1200);   // o Chrome pode disparar o evento real sozinho; esperamos ele passar para usar o nosso simulado por último
+  const r = await nav.ev(`const ev=new Event('beforeinstallprompt'); ev.prompt=()=>{window.__prompt=true}; ev.userChoice=Promise.resolve({outcome:'accepted'}); window.dispatchEvent(ev); await __t.pausa(100);
+    const visivel=!document.getElementById('instalar').hidden; document.getElementById('instalar').click(); await __t.pausa(200);
+    return JSON.stringify({visivel, chamou:!!window.__prompt, sumiu:document.getElementById('instalar').hidden})`);
+  assert.deepEqual(JSON.parse(r), { visivel: true, chamou: true, sumiu: true });
+});
+
+/* ------------------------------------------- arquivos do app (módulos, versão e cache offline) */
+teste('módulos: todos os arquivos de js/ carregam uma vez só, com a mesma versão do index.html', async () => {
+  const esperados = [];
+  (function walk(d) { for (const f of fs.readdirSync(d, { withFileTypes: true })) f.isDirectory() ? walk(path.join(d, f.name)) : f.name.endsWith('.js') && esperados.push(path.relative(RAIZ, path.join(d, f.name)).replace(/\\/g, '/')); })(path.join(RAIZ, 'js'));
+  const versao = fs.readFileSync(path.join(RAIZ, 'index.html'), 'utf8').match(/style\.css\?v=(\d+)/)[1];
+  await abrir();
+  const carregados = JSON.parse(await nav.ev("return JSON.stringify(performance.getEntriesByType('resource').map(e=>e.name).filter(n=>/\\/js\\//.test(n)).map(n=>new URL(n).pathname.slice(1)+new URL(n).search))"));
+  assert.equal(new Set(carregados).size, carregados.length, 'módulo carregado em duplicidade');
+  assert.deepEqual(carregados.map(n => n.split('?')[0]).sort(), esperados.sort(), 'os módulos carregados não batem com os arquivos de js/');
+  assert.ok(carregados.every(n => n.endsWith('?v=' + versao)), 'algum módulo sem ?v=' + versao + ': ' + carregados.filter(n => !n.endsWith('?v=' + versao)).join(', '));
+});
+
+teste('index.html e sw.js estão em dia com os arquivos de js/ (rode "npm run sincronizar" se falhar)', async () => {
+  try { execFileSync(process.execPath, ['tools/sincronizar.mjs', '--check'], { cwd: RAIZ, stdio: 'pipe' }); }
+  catch (e) { assert.fail(String(e.stderr || e.message).trim()); }
 });
 
 /* ============================================================== execução */

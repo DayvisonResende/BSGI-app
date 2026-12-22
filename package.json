@@ -5,6 +5,9 @@
   "type": "module",
   "scripts": {
     "test": "node tests/e2e.mjs",
+    "lint": "npx --yes eslint@9 js tools",
+    "sincronizar": "node tools/sincronizar.mjs",
+    "versao": "node tools/sincronizar.mjs --bump",
     "dev": "node -e \"const{servidor}=await import('./tests/navegador.mjs'); const {url}=await servidor(); console.log('Servindo em', url)\""
   },
   "engines": {

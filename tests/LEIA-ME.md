@@ -29,15 +29,22 @@ node tests/e2e.mjs "folha"
 - Contraste do botão principal no modo escuro.
 - Layout do celular (sem rolagem horizontal) e os ícones (a fonte reduzida cobre tudo que o app usa).
 - O manifesto do PWA e os tamanhos dos ícones batendo com o que ele declara.
+- Tema claro/escuro (e a escolha lembrada), janelinhas que fecham ao clicar no fundo (menos a da senha
+  temporária, de propósito), botões ⓘ de ajuda.
+- Compartilhar no WhatsApp e copiar (convite, senha temporária, detalhe da atividade), inclusive o aviso quando
+  o navegador não deixa copiar.
+- Botão de instalar o app (PWA).
+- Que todos os arquivos de `js/` carregam uma vez só, com a mesma versão, e que o `index.html` e o `sw.js` estão
+  em dia com eles (se falhar: `npm run sincronizar`).
 
 ## O que NÃO está coberto (fica para quando for preciso)
 - Nada do Supabase real: login por e-mail/senha, convite validado pelo banco, RLS, as funções SQL
   (`redefinir_senha`, `zerar_dados`, `validar_convite`...). Isso só se testa de verdade rodando
   `supabase/schema.sql` num projeto e testando manualmente, como já foi combinado antes.
-- Compartilhar no WhatsApp e o `.ics` (abrem uma aba/baixam um arquivo; dá para testar o texto
-  gerado, mas não o app externo).
+- O arquivo `.ics` ("adicionar ao meu calendário") e o WhatsApp de verdade (os testes só conferem o texto e o
+  endereço que seriam abertos, não o aplicativo externo).
 
 ## Ao mexer no código
-Rode `npm test` antes de publicar. Se adicionar um ícone novo (`ic('nome')` em `app.js`), lembre
+Rode `npm test` antes de publicar. Se adicionar um ícone novo (`ic('nome')` em qualquer arquivo de `js/`), lembre
 de acrescentá-lo em `icon_names` no `index.html` — o teste "ícones" avisa se esquecer (precisa de
 internet para rodar essa checagem).
