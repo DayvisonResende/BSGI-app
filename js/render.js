@@ -69,7 +69,7 @@ function orientacoes() {
   const m = S.mes + 1, set = conjuntoVisivel();
   const l = S.ori.filter(o => o.ano === S.ano && o.mi <= m && m <= o.mf && unOk(o.un, set));
   const box = $('orient');
-  box.hidden = S.view === 'prox' || !l.length;
+  box.hidden = S.view !== 'cal' || !l.length; // fica logo abaixo do calendário do mês
   $('orientT').textContent = `Orientações de ${MESES[S.mes]} (${l.length})`;
   $('orientL').innerHTML = l.map(o => `<li>${esc(o.texto)}${o.un ? ` <small>· ${esc(unNome(o.un))}</small>` : ''}</li>`).join('');
   box.open = S.orientAberto;

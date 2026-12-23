@@ -563,3 +563,6 @@ summary .info{margin-left:4px}
 /* ===== v47: acordeão "Filtros" (calendário + divisão) ===== */
 .filtros .unit{padding:10px 0 14px}
 .filtros[open] summary{margin-bottom:0}
+
+/* orientações do mês ficam abaixo do calendário */
+#calView .orient{margin:14px 0 0}

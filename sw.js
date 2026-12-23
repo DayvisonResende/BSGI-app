@@ -2,7 +2,7 @@
    Estratégia: REDE PRIMEIRO. Sempre tenta buscar a versão nova do app (por isso as atualizações
    chegam logo) e só usa a cópia guardada se estiver sem internet. Os dados do Supabase
    (outro domínio) NUNCA passam por aqui: o calendário só aparece com internet. */
-const VERSAO = 'nittei-v50';
+const VERSAO = 'nittei-v51';
 // A lista dos módulos (js/...) é gerada: rode "npm run sincronizar" depois de criar, renomear ou apagar arquivos em js/.
 const BASICO = [
   './', 'index.html', 'style.css', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/logo-96.png', 'icons/favicon-32.png',
