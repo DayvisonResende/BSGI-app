@@ -17,7 +17,13 @@ export function bindNavegacao() {
   $('prev').onclick = () => mudaMes(-1);
   $('next').onclick = () => mudaMes(1);
   $('hoje').onclick = () => { const t = new Date(); S.ano = t.getFullYear(); S.mes = t.getMonth(); carregar(); };
-  $('legend').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; const k = b.dataset.t; S.off = S.off.includes(k) ? S.off.filter(x => x !== k) : [...S.off, k]; salvarPref(); render(); };
+  $('legend').onclick = e => {
+    const b = e.target.closest('[data-t],[data-tudo]'); if (!b) return;
+    if (b.hasAttribute('data-tudo')) S.soTipos = [];
+    else { const k = b.dataset.t; S.soTipos = S.soTipos.includes(k) ? S.soTipos.filter(x => x !== k) : [...S.soTipos, k]; } // vazio = Tudo
+    salvarPref(); render();
+  };
+  $('tipoBtn').onclick = () => { const a = $('tipos').classList.toggle('aberto'); $('tipoBtn').setAttribute('aria-expanded', a); }; // celular: abre/fecha a lista
   $('status').onclick = e => { if (e.target.id === 'tentar') carregar({ base: true }); };
   addEventListener('keydown', e => {
     if (e.target.closest('input,select,textarea,dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;

@@ -54,7 +54,12 @@ export function render() {
   $('novo').hidden = !S.me || !editaveis().length || !agenda;
   $('mes').textContent = MESES[S.mes] + ' de ' + S.ano;
   const tiposLeg = [...S.tipos, { id: '_', nome: 'Sem tipo', cor: '#6b7280' }].filter(t => t.id !== '_' || S.ev.some(e => !e.tipo));
-  $('legend').innerHTML = tiposLeg.map(t => `<button data-t="${t.id}" aria-pressed="${!S.off.includes(t.id)}"><span class="sw" style="background:${esc(t.cor)}"></span>${esc(t.nome)}</button>`).join('') + inf('legenda');
+  if (S.tipos.length) S.soTipos = S.soTipos.filter(id => tiposLeg.some(t => t.id === id)); // tipo apagado não fica selecionado
+  const sel = S.soTipos;
+  const botao = (id, cor, nome, on) => `<button ${id === null ? 'data-tudo' : `data-t="${id}"`} aria-pressed="${on}" style="--c:${esc(cor)}">${on ? ic('check') : '<span class="sw"></span>'}${esc(nome)}</button>`;
+  $('legend').innerHTML = botao(null, 'var(--prim)', 'Tudo', !sel.length) + tiposLeg.map(t => botao(t.id, t.cor, t.nome, sel.includes(t.id))).join('') + inf('legenda');
+  const resumo = !sel.length ? 'Tudo' : sel.length === 1 ? (tiposLeg.find(t => t.id === sel[0])?.nome || '') : `${tiposLeg.find(t => t.id === sel[0])?.nome || ''} +${sel.length - 1}`;
+  $('tipoBtn').innerHTML = `<span>Tipo: <b>${esc(resumo)}</b></span>${ic('expand_more')}`;
 
   const st = $('status');
   st.hidden = !(S.carregando || S.erro);

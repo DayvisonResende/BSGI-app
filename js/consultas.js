@@ -61,7 +61,7 @@ export function conjuntoVisivel() { return conjuntoDe(S.filtro, S.abaixo); }
 
 const divOk = e => !S.divisao || !e.divs.length || e.divs.includes(S.divisao);
 
-export const visiveis = () => { const set = conjuntoVisivel(); return S.ev.filter(e => !S.off.includes(e.tipo || '_') && (!set || set.has(e.un)) && divOk(e)).sort(cmp); };
+export const visiveis = () => { const set = conjuntoVisivel(); return S.ev.filter(e => (!S.soTipos.length || S.soTipos.includes(e.tipo || '_')) && (!set || set.has(e.un)) && divOk(e)).sort(cmp); };
 
 export function acesso(m) {
   if (m.papel === 'dev') return 'DEV · acesso total';

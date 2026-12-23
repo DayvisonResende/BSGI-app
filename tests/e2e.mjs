@@ -361,6 +361,42 @@ teste('módulos: todos os arquivos de js/ carregam uma vez só, com a mesma vers
   assert.ok(carregados.every(n => n.endsWith('?v=' + versao)), 'algum módulo sem ?v=' + versao + ': ' + carregados.filter(n => !n.endsWith('?v=' + versao)).join(', '));
 });
 
+/* ------------------------------------------------------------- filtro por tipo */
+const CHIPS = "[...document.querySelectorAll('#grid .chip')].length";
+teste('filtro por tipo: começa em "Tudo"; tocar mostra só aquele tipo, soma outros e volta para Tudo', async () => {
+  await abrir();
+  assert.equal(await nav.ev("return !!document.querySelector('.hint') && [...document.querySelectorAll('.hint')].some(h=>/Toque em uma cor/.test(h.textContent))"), false, 'o texto antigo deveria ter sumido');
+  const press = () => nav.ev("return [...document.querySelectorAll('#legend button[aria-pressed]')].map(b=>b.getAttribute('aria-pressed')==='true' ? b.lastChild.textContent.trim() : '').filter(Boolean).join('|')");
+  assert.equal(await press(), 'Tudo');
+  const todos = await nav.ev(`return ${CHIPS}`); assert.ok(todos > 3);
+  await nav.ev("document.querySelector('#legend [data-t]').click(); await __t.pausa(300)");
+  const nome1 = await press(); assert.notEqual(nome1, 'Tudo'); assert.ok(!nome1.includes('|'));
+  const so1 = await nav.ev(`return ${CHIPS}`); assert.ok(so1 < todos, `só um tipo: ${so1} < ${todos}`);
+  assert.ok(await nav.ev("return !!document.querySelector('#legend [aria-pressed=true] .material-symbols-outlined')"), 'selecionado mostra o check');
+  await nav.ev("document.querySelectorAll('#legend [data-t]')[1].click(); await __t.pausa(300)");
+  assert.equal((await press()).split('|').length, 2);
+  assert.ok(await nav.ev(`return ${CHIPS}`) >= so1);
+  await nav.ev("for (let i = 0; i < 5; i++) { const b = document.querySelector('#legend [data-t][aria-pressed=true]'); if (!b) break; b.click(); await __t.pausa(250); }");
+  assert.equal(await press(), 'Tudo'); // sem nenhum marcado, volta para Tudo
+  assert.equal(await nav.ev(`return ${CHIPS}`), todos);
+  await nav.ev("document.querySelector('#legend [data-t]').click(); await __t.pausa(250); document.querySelector('#legend [data-tudo]').click(); await __t.pausa(250)");
+  assert.equal(await press(), 'Tudo');
+  const alturas = await nav.ev("return [...document.querySelectorAll('#legend button:not(.info)')].every(b=>b.getBoundingClientRect().height>=44)"); assert.ok(alturas, 'altura mínima de 44 px');
+});
+
+teste('filtro por tipo no celular: botão "Tipo: Tudo" abre a lista em uma coluna', async () => {
+  await abrir({ largura: 390, altura: 844, celular: true });
+  const vis = () => nav.ev("const l=document.getElementById('legend'); return getComputedStyle(l).display");
+  assert.equal(await vis(), 'none');
+  assert.match(await nav.ev("return document.getElementById('tipoBtn').textContent"), /Tipo:\s*Tudo/);
+  await nav.ev("document.getElementById('tipoBtn').click(); await __t.pausa(300)");
+  assert.equal(await nav.ev("return document.getElementById('tipoBtn').getAttribute('aria-expanded')"), 'true');
+  const xs = await nav.ev("return [...document.querySelectorAll('#legend button:not(.info)')].map(b=>Math.round(b.getBoundingClientRect().left))");
+  assert.ok(xs.length > 3 && new Set(xs).size === 1, 'uma coluna só: ' + xs);
+  await nav.ev("document.querySelector('#legend [data-t]').click(); await __t.pausa(300)");
+  assert.doesNotMatch(await nav.ev("return document.getElementById('tipoBtn').textContent"), /Tipo:\s*Tudo/);
+});
+
 teste('index.html e sw.js estão em dia com os arquivos de js/ (rode "npm run sincronizar" se falhar)', async () => {
   try { execFileSync(process.execPath, ['tools/sincronizar.mjs', '--check'], { cwd: RAIZ, stdio: 'pipe' }); }
   catch (e) { assert.fail(String(e.stderr || e.message).trim()); }

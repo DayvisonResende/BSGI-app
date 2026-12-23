@@ -4,7 +4,6 @@ import { carregar } from '../carga.js';
 import { CAT_NOME, DV, T, U, editaveis, marcosDia, pode, visiveis } from '../consultas.js';
 import { cobre, fimDe, horario } from '../dominio.js';
 import { S } from '../estado.js';
-import { corTxt } from '../paleta.js';
 import { abrirForm, excluir } from './form.js';
 import { abrirWhatsApp, baixar } from '../ui.js';
 import { $, DIAS, MESES, MODAL, addDias, esc, fmtBR, fmtCurto, hojeK, ic, pad, parse } from '../util.js';
@@ -12,10 +11,17 @@ import { $, DIAS, MESES, MODAL, addDias, esc, fmtBR, fmtCurto, hojeK, ic, pad, p
 export function cartao(e, tag) {
   const t = T(e.tipo);
   const tempo = e.hs === 'definido' ? `<time>${e.ini}${e.fim ? `<small>até ${e.fim}</small>` : ''}</time>` : `<time class="all">${e.hs === 'dia_inteiro' ? 'Dia<br>inteiro' : 'A<br>definir'}</time>`;
-  return `<${tag} class="ev" ${tag === 'button' ? `data-d="${e.data < hojeK() ? hojeK() : e.data}"` : ''} style="border-color:${esc(t.cor)}">
+  const divs = e.divs.map(DV).filter(Boolean);
+  // o título importado costuma começar com a sigla da divisão ("[JS] Daimoku…"): ela já aparece na etiqueta, então não repete
+  const titulo = e.titulo.replace(/^\[([^\]]+)\]\s*/, (m, s) => divs.some(v => v.sigla === s) ? '' : m);
+  const onde = e.local || e.modal ? `<span class="mi">${ic('location_on')}${[esc(e.local), e.modal && MODAL[e.modal]].filter(Boolean).join(' · ')}</span>` : '';
+  const meta = [e.ate && `<span class="mi">${ic('date_range')}${fmtCurto(e.data)} a ${fmtCurto(e.ate)}</span>`, onde, e.resp && `<span class="mi">${ic('person')}${esc(e.resp)}</span>`, e.real && `<span class="mi">${ic('groups')}${esc(e.real)}</span>`].filter(Boolean).join('');
+  return `<${tag} class="ev" ${tag === 'button' ? `data-d="${e.data < hojeK() ? hojeK() : e.data}"` : ''} style="border-left-color:${esc(t.cor)}">
     ${tempo}
-    <div class="evinfo"><b>${esc(e.titulo)}</b><span class="tp" style="background:${esc(t.cor)};color:${corTxt(t.cor)}">${esc(t.nome)}</span>${e.divs.map(i => DV(i) ? `<span class="tp dv" style="background:${esc(DV(i).cor)};color:${corTxt(DV(i).cor)}">${esc(DV(i).sigla)}</span>` : '').join('')}
-    <div class="meta">${e.ate ? `<span class="mi">${ic('date_range')}${fmtCurto(e.data)} a ${fmtCurto(e.ate)}</span>` : ''}<span class="mi">${ic('temple_buddhist')}${esc(U(e.un)?.nome)}</span><span class="mi">${ic('location_on')}${esc(e.local) || 'Local a definir'}${e.modal ? ` · ${MODAL[e.modal]}` : ''}</span><span class="mi">${ic('person')}${esc(e.resp) || 'A definir'}</span>${e.real ? `<span class="mi">${ic('groups')}${esc(e.real)}</span>` : ''}</div>
+    <div class="evinfo"><b>${esc(titulo)}</b>
+    <div class="evtipo"><span style="color:${esc(t.cor)}">${ic('label')}</span>${esc(t.nome)}</div>
+    <div class="evlinha">${divs.map(v => `<span class="pilula">${esc(v.nome || v.sigla)}</span>`).join('')}<span class="evun">${esc(U(e.un)?.nome)}</span></div>
+    ${meta ? `<div class="meta">${meta}</div>` : ''}
     ${e.desc ? `<div class="desc">${esc(e.desc)}</div>` : ''}</div>`;
 }
 

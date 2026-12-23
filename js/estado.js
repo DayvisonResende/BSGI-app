@@ -10,9 +10,9 @@ export const S = {
   un: [], niveis: [], tipos: [], divs: [], ev: [], periodos: [], com: [], ori: [], me: null, sessao: null,
   ano: t0.getFullYear(), mes: t0.getMonth(),
   view: pref.view || 'cal', sel: hojeK(),
-  off: pref.off || [], busca: '', filtro: pref.filtro || 'all', abaixo: !!pref.abaixo, divisao: pref.divisao || '', ultimoTipo: pref.ultimoTipo || '',
+  soTipos: pref.soTipos || [], busca: '', filtro: pref.filtro || 'all', abaixo: !!pref.abaixo, divisao: pref.divisao || '', ultimoTipo: pref.ultimoTipo || '',
   admTab: 'pessoas', membros: [], membrosOk: false, carregando: true, erro: '', form: null,
   orientAberto: !matchMedia('(max-width:700px)').matches, filtrosAberto: !matchMedia('(max-width:700px)').matches, forcaAdm: false
 };
 
-export const salvarPref = () => store.set('agenda-pref', { view: ['perm', 'marcos'].includes(S.view) ? 'cal' : S.view, off: S.off, filtro: S.filtro, abaixo: S.abaixo, divisao: S.divisao, ultimoTipo: S.ultimoTipo });
+export const salvarPref = () => store.set('agenda-pref', { view: ['perm', 'marcos'].includes(S.view) ? 'cal' : S.view, soTipos: S.soTipos, filtro: S.filtro, abaixo: S.abaixo, divisao: S.divisao, ultimoTipo: S.ultimoTipo });
