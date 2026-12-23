@@ -5,7 +5,7 @@ Agenda de atividades por unidade (sede, distritos, células... em qualquer níve
 ## Arquivos
 | Arquivo | Para quê |
 |---|---|
-| `index.html`, `style.css` | A página e o visual |
+| `index.html`, `style.css` | A página e o visual (o CSS tem um índice no topo, em 21 seções por assunto; cada uma traz o @media do celular junto) |
 | `js/` | O código do app, dividido por assunto (veja "Mapa do código" abaixo). Ponto de entrada: `js/principal.js` |
 | `config.js` | URL e chave do Supabase |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Instalar como aplicativo (PWA) e funcionar offline. O `sw.js` busca sempre a versão nova e só usa a cópia guardada sem internet |

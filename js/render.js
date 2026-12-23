@@ -21,7 +21,7 @@ export function render() {
   $('titulo').textContent = cfg.NOME || 'Nittei';
   $('sub').textContent = (cfg.SUBTITULO || '') + (cfg.SUBTITULO ? ' · ' : '') + (S.me ? 'Você está editando' : 'Aberto para todos, sem senha');
   $('demoBar').hidden = !DEMO;
-  $('views').innerHTML = [['cal', ic('calendar_month') + '<span>Calendário</span>'], ['list', ic('list') + '<span>Lista</span>'], ['prox', ic('upcoming') + '<span>Próximas</span>'],
+  $('views').innerHTML = [['cal', ic('calendar_month') + '<span>Calendário</span>'], ['list', ic('list') + '<span>Lista</span>'], ['prox', ic('schedule') + '<span>Próximas</span>'],
     ...(editaveis().length ? [['marcos', ic('flag') + '<span>Marcos</span>']] : []), ...(isAdm() ? [['perm', ic('settings') + '<span>Admin</span>']] : [])]
     .map(([k, n]) => `<button data-v="${k}" aria-pressed="${S.view === k}">${n}</button>`).join('');
   $('entrar').hidden = logado;
@@ -45,7 +45,8 @@ export function render() {
   $('divisao').value = S.divisao; $('divisao').hidden = !S.divs.length;
   $('abaixoL').hidden = S.filtro === 'all' || !filhos(S.filtro).length;
   $('abaixo').checked = S.abaixo;
-  $('filtrosResumo').textContent = unNome(S.filtro === 'all' ? null : S.filtro) + (S.divs.length ? ' · ' + (S.divisao && DV(S.divisao) ? DV(S.divisao).sigla : 'Todas as divisões') : '');
+  const soTudo = S.filtro === 'all' && !(S.divisao && DV(S.divisao));
+  $('filtrosResumo').innerHTML = '<b>Filtros:</b> ' + (soTudo ? 'mostrando tudo' : esc(unNome(S.filtro === 'all' ? null : S.filtro) + (S.divs.length ? ' · ' + (S.divisao && DV(S.divisao) ? DV(S.divisao).sigla : 'Todas as divisões') : '')));
   $('filtrosBox').open = S.filtrosAberto;
   const pt = $('podeTag');
   if (!S.me) pt.hidden = true;

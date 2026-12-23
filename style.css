@@ -1,5 +1,55 @@
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121821);--ink:light-dark(#18202a,#eef2f6);--soft:light-dark(#5a6573,#a9b4c2);--line:light-dark(#d5dbe2,#2c3744);--panel:light-dark(#f3f6f9,#1a2330);--head:light-dark(#173a5e,#0c1f33);--prim:light-dark(#173a5e,#8cc2ff);--prim-ink:light-dark(#ffffff,#0b2038);--acc:light-dark(#173a5e,#8cc2ff);--today:light-dark(#fff4c2,#3a3315);--gold:#f2b300;--bad:light-dark(#b3261e,#ff8a80);--good:#1e7e34}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* Nittei — estilos do app, organizados por assunto.
+ *
+ * Como encontrar o que mudar: cada seção abaixo cuida de uma parte da tela e traz, logo depois das
+ * regras normais, as regras do @media do celular daquela mesma parte (até 700 px de largura).
+ *
+ *   1. Base: cores, texto, botões e utilitários
+ *   2. Ícones (Google Material Symbols)
+ *   3. Botão de ajuda (i) e janelinha de ajuda
+ *   4. Cabeçalho, logo e menu de telas
+ *   5. Faixa de administração
+ *   6. Filtros: calendário e divisão
+ *   7. Barra do mês: navegação, ações e legenda
+ *   8. Grade do mês
+ *   9. Lista (tabela) e busca
+ *  10. Atividades: Próximas, detalhe do dia e cartões
+ *  11. Linhas e caixinhas de formulário (.row, .ck, .list)
+ *  12. Janelas (diálogos) e campos de formulário
+ *  13. Marcos (períodos do ano)
+ *  14. Administração: abas, cartões e linhas
+ *  15. Admin → Estrutura (árvore)
+ *  16. Admin → Tipos e divisões (compacto)
+ *  17. Admin → Importar planilha, copiar ano e zona de perigo
+ *  18. Admin → Histórico de alterações
+ *  19. Caixas que abrem e fecham (details/summary)
+ *  20. Avisos (toasts)
+ *  21. Impressão
+ *
+ * Cores: use sempre as variáveis de :root (var(--prim), var(--bg)…); elas já trocam sozinhas no modo escuro.
+ * Ao editar, rode "npm run versao" para os celulares pegarem o arquivo novo. */
+
+/* ======================================================================
+   1. Base: cores, texto, botões e utilitários
+   Variáveis de cor (claro/escuro), reset, botão padrão (.btn) e classes de uso geral.
+   ====================================================================== */
+:root{
+  color-scheme:light dark;
+  --bg:light-dark(#ffffff,#121821);
+  --ink:light-dark(#18202a,#eef2f6);
+  --soft:light-dark(#5a6573,#a9b4c2);
+  --line:light-dark(#d5dbe2,#2c3744);
+  --panel:light-dark(#f3f6f9,#1a2330);
+  --head:light-dark(#173a5e,#0c1f33);
+  --prim:light-dark(#173a5e,#8cc2ff);
+  --prim-ink:light-dark(#ffffff,#0b2038);
+  --acc:light-dark(#173a5e,#8cc2ff);
+  --today:light-dark(#fff4c2,#3a3315);
+  --gold:#f2b300;
+  --bad:light-dark(#b3261e,#ff8a80);
+  --good:#1e7e34
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{scroll-behavior:smooth}
@@ -20,9 +70,107 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .erro{color:var(--bad);font-weight:700;margin:0}
 .ok-msg{color:var(--good);font-weight:700;margin:0}
 .sec{font-size:26px;margin:14px 0}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media(max-width:700px){ /* celular */
+  body{padding-bottom:84px;font-size:17px}
+  .hint{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
 
-/* Cabeçalho */
+/* ======================================================================
+   2. Ícones (Google Material Symbols)
+   A fonte de ícones e os tamanhos dos ícones dentro de botões e etiquetas.
+   ====================================================================== */
+.material-symbols-outlined{
+  font-family:'Material Symbols Outlined';
+  font-weight:400;
+  font-style:normal;
+  font-size:24px;
+  line-height:1;
+  letter-spacing:normal;
+  text-transform:none;
+  display:inline-block;
+  white-space:nowrap;
+  direction:ltr;
+  vertical-align:middle;
+  flex:none;
+  -webkit-font-smoothing:antialiased;
+  font-feature-settings:'liga';
+  font-variation-settings:'FILL' 0,'wght' 500,'GRAD' 0,'opsz' 24;
+  user-select:none
+}
+button:has(.material-symbols-outlined):not(.ev):not(.day),.tag:has(.material-symbols-outlined){
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px
+}
+.views button .material-symbols-outlined{font-size:22px}
+.nav button .material-symbols-outlined{font-size:32px}
+.ev .tools button .material-symbols-outlined{font-size:20px}
+.tag .material-symbols-outlined{font-size:18px}
+.mi{display:flex;align-items:center;gap:6px}
+.mi .material-symbols-outlined{font-size:20px;color:var(--soft)}
+
+/* ======================================================================
+   3. Botão de ajuda (i) e janelinha de ajuda
+   O "i" que explica cada área; a área de toque tem 44 px sem aumentar o desenho.
+   ====================================================================== */
+.info{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:32px;
+  height:32px;
+  min-height:32px;
+  padding:0;
+  border:0;
+  border-radius:50%;
+  background:transparent;
+  color:var(--acc);
+  vertical-align:middle;
+  flex:none;
+  position:relative
+}
+.info:hover{background:var(--panel)}
+.info .material-symbols-outlined{font-size:22px;font-variation-settings:'FILL' 1,'wght' 500,'GRAD' 0,'opsz' 24}
+.lt{display:flex;align-items:center;gap:2px;flex-wrap:wrap}
+#mes+.info,.nav .info{margin-left:-4px}
+h3 .info{margin-left:2px}
+.hint .info{margin-right:2px}
+.ajuda-txt{margin:0;white-space:pre-line;font-size:18px;line-height:1.55}
+#ajuda{width:min(520px,94vw)}
+summary .info{margin-left:4px}
+.lt small{margin-left:4px}
+.nav .info{width:32px;min-height:32px;border:0;background:transparent;color:var(--acc);padding:0;border-radius:50%}
+.nav .info .material-symbols-outlined{font-size:22px}
+.legend .info{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:34px;
+  min-height:34px;
+  height:34px;
+  padding:0;
+  border:0;
+  border-radius:50%;
+  background:transparent;
+  font-size:inherit;
+  flex:none
+}
+.legend .info .material-symbols-outlined{font-size:22px}
+.info::after{content:'';position:absolute;inset:-6px}
+@media(max-width:700px){ /* celular */
+  .nav .info{width:34px;min-height:34px;border:0;background:transparent;display:none}
+  .unit .info{margin-left:0;margin:0}
+  #nav .info{display:none}
+}
+
+/* ======================================================================
+   4. Cabeçalho, logo e menu de telas
+   Topo do app, logo, botões de entrar/conta e o menu Calendário/Lista/Próximas/… (embaixo no celular).
+   ====================================================================== */
 header{background:var(--head);color:#fff;padding:18px 0 20px}
 header .wrap{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
 header h1{margin:0;font-size:clamp(26px,4vw,36px);line-height:1.1}
@@ -33,17 +181,118 @@ header p{margin:4px 0 0;color:#c9d9ea;font-size:16px}
 .views button[aria-pressed=true]{background:#fff;color:#173a5e}
 .hbtn{background:transparent;border:2px solid #fff;color:#fff;padding:0 16px;font-weight:700}
 .icon{width:48px;border:2px solid #fff;background:transparent;color:#fff;font-size:20px}
+.demo{background:#ffe9a8;color:#3b2d00;font-size:15px;padding:8px 0}
+#conta{display:inline-flex;align-items:center;gap:6px}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.logo{flex:none;width:46px;height:46px;border-radius:12px;background:#fff;padding:5px;box-shadow:0 1px 4px #0004}
+.brand h1,.brand p{min-width:0}
+@media(max-width:1000px){ /* telas médias */
+  #conta .lbl{display:none}
+  #conta{width:48px;min-height:48px;padding:0;justify-content:center}
+}
+@media(max-width:700px){ /* celular */
+  header{padding:12px 0}
+  header .wrap{flex-wrap:nowrap;gap:10px}
+  header h1{font-size:20px}
+  header p{font-size:13px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hr{flex-wrap:nowrap;gap:8px;flex:none}
+  .icon{width:44px;min-height:44px}
+  .hbtn{min-height:44px;padding:0 12px}
+  .hbtn .lbl{display:none}
+  .views{
+    position:fixed;
+    left:0;
+    right:0;
+    bottom:0;
+    z-index:50;
+    border-radius:0;
+    padding:6px 6px calc(6px + env(safe-area-inset-bottom));
+    display:grid;
+    grid-auto-flow:column;
+    grid-auto-columns:1fr;
+    gap:2px;
+    background:var(--head);
+    box-shadow:0 -2px 12px #0005
+  }
+  .views button{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:2px;
+    font-size:13px;
+    padding:6px 2px;
+    min-height:56px;
+    border-radius:12px
+  }
+  .views button[aria-pressed=true]{background:#fff;color:#173a5e}
+  .logo{width:40px;height:40px;padding:4px;border-radius:10px}
+  .brand{gap:10px}
+}
+
+/* ======================================================================
+   5. Faixa de administração
+   Barra amarela de quem tem permissão de editar.
+   ====================================================================== */
 .adm{background:var(--gold);color:#1d1600;font-weight:700}
 .adm .wrap{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding-block:8px}
 .adm button{background:#1d1600;color:#fff;border:0;padding:0 16px;font-weight:700}
-.demo{background:#ffe9a8;color:#3b2d00;font-size:15px;padding:8px 0}
+.admbtns{display:flex;gap:8px;flex-wrap:wrap}
+.admbtns button{display:inline-flex;align-items:center;gap:4px}
+@media(max-width:700px){ /* celular */
+  .adm{font-size:14px}
+  .adm .wrap{padding-block:4px;gap:8px;flex-wrap:nowrap}
+  .adm button{min-height:36px;flex:none}
+  #admTxt{flex:1;min-width:0;font-size:13px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .admbtns{flex:none;flex-wrap:nowrap}
+  .admbtns button{width:40px;min-height:40px;padding:0;justify-content:center;border-radius:10px}
+  .admbtns .lbl{display:none}
+}
 
-/* Barra de controles */
+/* ======================================================================
+   6. Filtros: calendário e divisão
+   Os dois seletores do topo (dentro do acordeão "Filtros") e a etiqueta de permissão.
+   ====================================================================== */
 .unit{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:18px 0 4px}
 .unit label{font-weight:700;font-size:20px}
-.unit select{font-size:20px;font-weight:700;padding:8px 12px;border:2px solid var(--acc);border-radius:10px;background:var(--bg);min-height:52px;max-width:100%}
+.unit select{
+  font-size:20px;
+  font-weight:700;
+  padding:8px 12px;
+  border:2px solid var(--acc);
+  border-radius:10px;
+  background:var(--bg);
+  min-height:52px;
+  max-width:100%
+}
 .tag{font-size:15px;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--panel);color:var(--soft)}
 .tag.ok{background:var(--good);color:#fff}
+.unit select#divisao{font-size:18px;min-height:52px}
+.unitrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-left:var(--ind,0)}
+.unitrow input,.unitrow select{
+  font-size:17px;
+  padding:8px 10px;
+  border:2px solid var(--line);
+  border-radius:10px;
+  background:var(--bg);
+  min-height:46px;
+  flex:1 1 170px
+}
+.filtros .unit{padding:10px 0 14px}
+@media(max-width:700px){ /* celular */
+  .unit{flex-wrap:wrap;padding:8px 0 0;gap:8px}
+  .unit label{display:none}
+  .unit select{flex:1 1 45%;min-height:46px;font-size:17px;padding:4px 10px}
+  .tag{flex:none;font-size:13px}
+  .unit select#divisao{flex:1 1 100%}
+  .unit select#unidade{flex:1 1 calc(100% - 50px)}
+  #podeTag{display:none}
+}
+
+/* ======================================================================
+   7. Barra do mês: navegação, ações e legenda
+   Setas e nome do mês, botões Hoje / Nova atividade / Imprimir, e a legenda de cores.
+   ====================================================================== */
 .bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:12px 0 10px}
 .nav{display:flex;align-items:center;gap:10px}
 .nav button{width:52px;font-size:24px;border:2px solid var(--line);background:var(--bg);font-weight:700}
@@ -55,24 +304,134 @@ header p{margin:4px 0 0;color:#c9d9ea;font-size:16px}
 .legend button[aria-pressed=false]{opacity:.45;text-decoration:line-through}
 .status{padding:12px 14px;border-radius:10px;background:var(--panel);margin-bottom:12px;font-weight:700}
 .status.err{background:#fde7e5;color:#8a1c14}
+.hoje-ic{display:none}
+@media(max-width:700px){ /* celular */
+  .bar{flex-wrap:nowrap;gap:6px;padding:8px 0 2px}
+  .nav{justify-content:space-between;flex:1 1 auto;gap:2px;min-width:0}
+  .nav button{min-height:44px;width:38px}
+  .nav h2{flex:1 1 auto;font-size:clamp(15px,4.5vw,20px);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .act{flex-wrap:nowrap;flex:none;gap:6px}
+  #hoje{flex:none;width:46px;padding:0;justify-content:center}
+  .act .btn{min-height:44px;padding:0 12px}
+  .legend{
+    flex-wrap:nowrap;
+    overflow-x:auto;
+    gap:6px;
+    scrollbar-width:none;
+    margin-inline:-16px;
+    padding:2px 0 8px;
+    padding-block:2px 8px;
+    padding-inline:16px;
+    scroll-padding-inline:16px
+  }
+  .legend::-webkit-scrollbar{display:none}
+  .legend button{font-size:14px;padding:0 10px;flex:none;gap:6px;min-height:44px}
+  .legend .sw{width:14px;height:14px}
+  #novo{
+    right:16px;
+    bottom:88px;
+    position:static;
+    box-shadow:none;
+    background:var(--prim);
+    border-color:var(--prim);
+    color:var(--prim-ink);
+    min-height:44px;
+    border-radius:10px;
+    z-index:auto;
+    flex:none;
+    width:48px;
+    padding:0;
+    justify-content:center
+  }
+  #novo .lbl{display:none}
+  #hoje .lbl{display:none}
+  #hoje .hoje-ic{display:inline-block}
+}
 
-/* Grade mensal */
+/* ======================================================================
+   8. Grade do mês
+   Células dos dias, atividades (chips), marcos e pontinhos do celular.
+   ====================================================================== */
 .grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:2px solid var(--line);border-radius:12px;overflow:hidden}
 .wd{background:var(--panel);font-weight:700;text-align:center;padding:8px 2px;font-size:16px;border-bottom:2px solid var(--line)}
-.day{border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--bg);text-align:left;padding:6px;min-height:118px;display:flex;flex-direction:column;gap:4px;border-radius:0;align-items:stretch}
+.day{
+  border:0;
+  border-right:1px solid var(--line);
+  border-bottom:1px solid var(--line);
+  background:var(--bg);
+  text-align:left;
+  padding:6px;
+  min-height:118px;
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  border-radius:0;
+  align-items:stretch
+}
 .day:nth-child(7n+7){border-right:0}
 .day:hover{background:var(--panel)}
 .day.out{background:var(--panel);color:var(--soft)}
 .day.today{background:var(--today)}
 .num{font-weight:700;font-size:18px}
 .today .num{background:var(--prim);color:var(--prim-ink);border-radius:999px;width:32px;height:32px;display:grid;place-items:center}
-.chip{display:block;color:#fff;font-size:14px;line-height:1.25;padding:3px 6px;border-radius:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip{
+  display:block;
+  color:#fff;
+  font-size:14px;
+  line-height:1.25;
+  padding:3px 6px;
+  border-radius:6px;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis
+}
 .more{font-size:14px;color:var(--soft);font-weight:700}
 .dots{display:none;gap:4px;flex-wrap:wrap}
 .dots i{width:10px;height:10px;border-radius:50%}
-@media(max-width:700px){.day{min-height:64px;padding:4px;align-items:center}.chip,.more{display:none}.dots{display:flex;justify-content:center}.wd{font-size:14px}}
+.day.today .num{font-variation-settings:normal}
+.numrow{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.star{color:#7c4dff;line-height:1}
+.star .material-symbols-outlined{font-size:16px;font-variation-settings:'FILL' 1,'wght' 500,'GRAD' 0,'opsz' 20}
+.day.marc{background:color-mix(in srgb,var(--pc) 22%,var(--bg))}
+.day.marc.out{background:color-mix(in srgb,var(--pc) 10%,var(--panel))}
+.day.today.marc{background:color-mix(in srgb,var(--pc) 22%,var(--today))}
+.faixa{
+  display:block;
+  font-size:12px;
+  font-weight:700;
+  line-height:1.25;
+  padding:2px 5px;
+  border-radius:4px;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  min-height:18px
+}
+.chips{border:2px solid var(--line);border-radius:10px;padding:8px 12px;margin:0}
+.chips legend{font-weight:700;padding:0 6px}
+.chips legend small{font-weight:400;color:var(--soft)}
+.chip .ch{font-style:normal}
+.more.mm{display:none}
+.chip .tg{font-style:normal}
+@media(max-width:700px){ /* celular */
+  .day{min-height:84px;padding:3px 2px;align-items:stretch;gap:2px}
+  .chip,.more{display:none}
+  .dots{justify-content:center;display:none}
+  .wd{font-size:14px}
+  .faixa{font-size:0;min-height:6px;padding:0;height:5px}
+  .star{display:none}
+  .numrow{justify-content:center}
+  .chip{display:block;font-size:10px;line-height:1.25;padding:2px 3px;border-radius:4px;font-weight:700;letter-spacing:-.1px}
+  .chip .ch{display:none}
+  .chip.c3,.more.dd{display:none}
+  .more.mm{display:block;font-size:11px;text-align:center;line-height:1.1}
+  .chip .tg{display:none}
+}
 
-/* Lista */
+/* ======================================================================
+   9. Lista (tabela) e busca
+   A tabela de atividades; no celular cada linha vira um cartão (.stack).
+   ====================================================================== */
 #listView{padding-bottom:30px}
 .search{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .search input{flex:1 1 260px;font-size:18px;padding:10px 14px;border:2px solid var(--line);border-radius:10px;background:var(--bg);min-height:48px}
@@ -84,14 +443,228 @@ tbody tr:nth-child(even){background:var(--panel)}
 tr.sep td{background:var(--bg);font-weight:700;font-size:19px;color:var(--acc);padding-top:18px;border-bottom:2px solid var(--acc)}
 td.tipo span{display:inline-flex;align-items:center;gap:8px;font-weight:700}
 .past{opacity:.55}
-@media(max-width:600px){table{font-size:16px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-left:8px solid var(--c,transparent);padding-left:8px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--soft);font-weight:400}.stack td:empty{display:none}.stack tr.sep{border:0;padding-left:0}.stack tr.sep td{padding-inline-start:0}.stack tr.sep td::before{display:none}}
+@media(max-width:700px){ /* celular */
+  .search{flex-direction:column}
+  .search input{flex:none;width:100%}
+  .search .btn{width:100%}
+}
+@media(max-width:600px){ /* celular estreito */
+  table{font-size:16px}
+  .stack thead{display:none}
+  .stack tr{display:grid;padding-block:10px;border-left:8px solid var(--c,transparent);padding-left:8px}
+  .stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}
+  .stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--soft);font-weight:400}
+  .stack td:empty{display:none}
+  .stack tr.sep{border:0;padding-left:0}
+  .stack tr.sep td{padding-inline-start:0}
+  .stack tr.sep td::before{display:none}
+}
 
-/* Próximas */
+/* ======================================================================
+   10. Atividades: Próximas, detalhe do dia e cartões
+   O cartão de atividade (.ev), a lista Próximas e a janela de um dia.
+   ====================================================================== */
 .pday{margin:0 0 18px}
 .pday h3{margin:0 0 8px;font-size:20px;color:var(--acc);border-bottom:2px solid var(--acc);padding-bottom:4px}
 .pday button.ev{width:100%;text-align:left;border-top:0;border-right:0;border-bottom:0;cursor:pointer}
+#dia{width:min(680px,94vw)}
+.detail{padding:20px;background:var(--panel)}
+.dhead{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;margin-bottom:14px}
+.dhead .btn{flex:none}
+.detail .ok{margin-top:14px}
+.ev{display:flex;flex-wrap:wrap;gap:14px;background:var(--bg);border-radius:12px;padding:12px;margin-bottom:10px;border:0;border-left:10px solid}
+.ev time{font-size:24px;font-weight:700;min-width:3.4em}
+.ev time small{display:block;font-size:15px;font-weight:400;color:var(--soft)}
+.ev .evinfo{flex:1 1 220px}
+.ev b{font-size:20px;display:block}
+.ev .tp{display:inline-block;color:#fff;font-size:14px;font-weight:700;padding:2px 8px;border-radius:6px;margin:4px 0}
+.ev .meta{color:var(--soft);font-size:16px;display:grid;gap:2px}
+.ev .desc{margin-top:6px;font-size:16px}
+.ev .tools{display:flex;gap:8px;flex-wrap:wrap;width:100%}
+.ev .tools button{border:2px solid var(--line);background:var(--bg);padding:0 12px;font-size:15px;min-height:40px}
+.empty{color:var(--soft);margin:0}
+.mk{display:inline-block;font-size:13px;font-weight:700;padding:1px 8px;border-radius:6px;margin-left:6px;vertical-align:middle}
+.dvtag{display:inline-block;font-size:12px;font-weight:700;padding:0 6px;border-radius:5px;vertical-align:middle}
+.ev .tp.dv{margin-left:4px}
+.ev time.all{font-size:17px;line-height:1.15;min-width:3.4em;text-align:center}
+.banner{display:flex;gap:10px;align-items:center;background:var(--bg);border-left:10px solid;border-radius:12px;padding:10px 12px;margin-bottom:10px}
+.banner small{display:block;color:var(--soft);font-size:14px}
+.banner .material-symbols-outlined{color:var(--soft)}
+@media(max-width:700px){ /* celular */
+  .detail .ok .btn{flex:1}
+}
 
-/* Administração */
+/* ======================================================================
+   11. Linhas e caixinhas de formulário (.row, .ck, .list)
+   Blocos simples usados na Administração e nas janelas: linha de campos, caixa de marcar e lista em cartão.
+   ====================================================================== */
+.ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:17px}
+.ck input{width:24px;height:24px;accent-color:#173a5e;flex:none}
+.ck.cel{padding-left:32px}
+.ck.dis{font-weight:700}
+.ck input:disabled+span{color:var(--soft)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.row input,.row select{
+  font-size:18px;
+  padding:10px 12px;
+  border:2px solid var(--line);
+  border-radius:10px;
+  background:var(--bg);
+  min-height:50px;
+  flex:1 1 220px
+}
+.row input[type=color]{flex:0 0 60px;padding:2px;min-height:50px}
+.list{background:var(--panel);border-radius:14px;padding:14px 18px;margin-top:12px;display:grid;gap:10px}
+.list .row{padding-left:var(--ind,0)}
+.list small{color:var(--soft)}
+.ck.mini{min-height:36px;font-size:15px;color:var(--soft);flex-basis:100%}
+.ck.mini input{width:20px;height:20px}
+
+/* ======================================================================
+   12. Janelas (diálogos) e campos de formulário
+   Janela padrão, campos, colunas, caixinhas de escolha (.chk), paleta de cores, login e janelas específicas.
+   ====================================================================== */
+dialog{border:0;border-radius:16px;padding:0;width:min(560px,94vw);max-height:92vh;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#0009}
+dialog form{padding:22px;display:grid;gap:14px}
+dialog h3{margin:0;font-size:26px;line-height:1.2}
+dialog label{display:grid;gap:4px;font-weight:700}
+dialog label small{font-weight:400;color:var(--soft)}
+dialog label.ck{display:flex;font-weight:400}
+dialog input,dialog select,dialog textarea{
+  font-size:18px;
+  padding:10px 12px;
+  border:2px solid var(--line);
+  border-radius:10px;
+  background:var(--bg);
+  min-height:50px;
+  font-weight:400;
+  width:100%
+}
+dialog input[type=checkbox]{width:24px;min-height:0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.ok{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.loginbox{padding:22px;display:grid;gap:14px}
+.loginbox .tabs{margin:0}
+.loginbox form{padding:0}
+.conta{display:grid;gap:10px}
+.conta button{text-align:left;border:2px solid var(--line);background:var(--panel);padding:12px 14px}
+.conta b{display:block;font-size:19px}
+.conta span{font-size:15px;color:var(--soft)}
+.linkbtn{background:none;border:0;color:var(--acc);text-decoration:underline;min-height:40px;padding:0;text-align:left}
+#fDivs{display:flex;flex-wrap:wrap;gap:8px}
+dialog label.chk{display:inline-flex;font-weight:700;cursor:pointer}
+.chk input{position:absolute;opacity:0;width:1px;min-height:0}
+.chk span{display:inline-block;padding:6px 14px;border-radius:999px;border:2px solid var(--line);min-height:40px;line-height:26px}
+.chk input:checked+span{background:var(--prim);color:var(--prim-ink);border-color:var(--prim)}
+.chk input:focus-visible+span{outline:3px solid var(--gold);outline-offset:2px}
+.fld{display:grid;gap:2px;font-weight:700;font-size:15px;flex:1 1 150px}
+.fld.grow{flex:2 1 260px}
+.fld input,.fld select{
+  font-size:18px;
+  padding:10px 12px;
+  border:2px solid var(--line);
+  border-radius:10px;
+  background:var(--bg);
+  min-height:50px;
+  font-weight:400;
+  width:100%
+}
+.fld input[type=color]{padding:2px}
+.paleta{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row .paleta{flex:1 1 100%;order:9;padding-top:4px}
+.pal{position:relative;display:inline-block;cursor:pointer}
+.pal input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}
+.pal span{display:block;width:36px;height:36px;border-radius:10px;box-shadow:inset 0 0 0 1px #0003;position:relative;transition:transform .1s}
+.pal:hover span{transform:scale(1.08)}
+.pal input:checked+span{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--ink)}
+.pal input:checked+span::after{
+  content:'';
+  position:absolute;
+  left:50%;
+  top:46%;
+  width:14px;
+  height:8px;
+  border-left:3px solid var(--ck,#fff);
+  border-bottom:3px solid var(--ck,#fff);
+  transform:translate(-50%,-50%) rotate(-45deg)
+}
+.pal input:focus-visible+span{outline:3px solid var(--gold);outline-offset:4px}
+.fld .paleta{padding:6px 0}
+.conta-id{display:flex;gap:12px;align-items:center}
+.conta-id .material-symbols-outlined{font-size:44px;color:var(--acc)}
+.conta-id b{display:block;font-size:20px}
+.conta-id small{color:var(--soft);font-size:15px;word-break:break-all}
+.conta-p{margin:0;font-size:17px}
+.contabtns{justify-content:space-between}
+.contabtns .btn{display:inline-flex;align-items:center;gap:6px}
+#unDlg label small{font-weight:400;color:var(--soft)}
+.twocol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start}
+.twocol .treehead{margin-top:0}
+.twocol h3{font-size:20px}
+#itDlg label small{font-weight:400;color:var(--soft)}
+.chk .dot{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:7px;vertical-align:middle;box-shadow:inset 0 0 0 1px #0003}
+#fTipo{display:flex;flex-wrap:wrap;gap:8px}
+.senhabox{background:var(--panel);border:2px dashed var(--line);border-radius:12px;padding:14px;text-align:center}
+.senhabox code{font-size:30px;font-weight:700;letter-spacing:.14em;word-break:break-all}
+.restxt{
+  width:100%;
+  font:16px/1.45 "Atkinson Hyperlegible",system-ui,sans-serif;
+  padding:12px;
+  border:2px solid var(--line);
+  border-radius:10px;
+  background:var(--bg);
+  color:var(--ink);
+  resize:vertical
+}
+#resumoDlg{width:min(620px,94vw)}
+#resumoDlg .row .fld{flex:1 1 180px}
+#resumoDlg .fld{display:grid;gap:4px}
+#resumoDlg .fld select{width:100%}
+#folhaDlg{width:min(560px,94vw)}
+#folhaDlg .fld{display:grid;gap:4px}
+#folhaDlg .fld select{width:100%}
+#folhaDlg .dhead h3{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+@media(max-width:900px){ /* tablet */
+  .twocol{grid-template-columns:minmax(0,1fr);gap:8px}
+}
+@media(max-width:700px){ /* celular */
+  .pal span{width:40px;height:40px}
+  .twocol .treehead{flex-wrap:nowrap}
+}
+@media(max-width:480px){ /* celular muito estreito */
+  .two,.three{grid-template-columns:minmax(0,1fr)}
+}
+
+/* ======================================================================
+   13. Marcos (períodos do ano)
+   Tela Marcos: barra do ano, formulário e linhas.
+   ====================================================================== */
+.yearbar{display:flex;align-items:center;gap:10px;padding:16px 0 4px}
+.yearbar h2{margin:0;font-size:30px;min-width:3.5em;text-align:center}
+.yearbar button{width:48px;border:2px solid var(--line);background:var(--bg)}
+#marcosView h3{font-size:22px;margin:26px 0 10px}
+#marcosView{padding-bottom:40px}
+.mform{background:var(--panel);border-radius:14px;padding:14px;margin-top:10px;display:grid;gap:10px}
+.mform textarea{width:100%;font-size:18px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);flex:1 1 100%}
+.mrow{display:flex;align-items:center;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)}
+.mrow:last-child{border-bottom:0}
+.mtxt{flex:1 1 auto}
+.mtxt small{display:block;color:var(--soft);font-size:14px}
+.rowbtns{display:flex;gap:6px;flex:none}
+.rowbtns .btn{min-height:42px;padding:0 12px}
+@media(max-width:700px){ /* celular */
+  .rowbtns .btn{padding:0 10px}
+  .mrow{flex-wrap:nowrap;align-items:flex-start}
+  .mrow .sw{margin-top:6px}
+  .mrow .rowbtns{flex-direction:column}
+}
+
+/* ======================================================================
+   14. Administração: abas, cartões e linhas
+   O que é comum a todas as abas da Administração.
+   ====================================================================== */
 #permView{padding:20px 0 40px}
 #permView h2{font-size:30px;margin:0 0 8px}
 #permView h3{font-size:22px;margin:28px 0 10px}
@@ -104,279 +677,66 @@ td.tipo span{display:inline-flex;align-items:center;gap:8px;font-weight:700}
 .card b{font-size:20px}
 .card .rm{border:2px solid var(--line);background:var(--bg);padding:0 12px;font-size:15px}
 .dist{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
-.ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:17px}
-.ck input{width:24px;height:24px;accent-color:#173a5e;flex:none}
-.ck.cel{padding-left:32px}
-.ck.dis{font-weight:700}
-.ck input:disabled+span{color:var(--soft)}
-.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.row input,.row select{font-size:18px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);min-height:50px;flex:1 1 220px}
-.row input[type=color]{flex:0 0 60px;padding:2px;min-height:50px}
-.list{background:var(--panel);border-radius:14px;padding:14px 18px;margin-top:12px;display:grid;gap:10px}
-.list .row{padding-left:var(--ind,0)}
-.list small{color:var(--soft)}
-
-/* Diálogos */
-dialog{border:0;border-radius:16px;padding:0;width:min(560px,94vw);max-height:92vh;background:var(--bg);color:var(--ink)}
-dialog::backdrop{background:#0009}
-dialog form{padding:22px;display:grid;gap:14px}
-dialog h3{margin:0;font-size:26px;line-height:1.2}
-dialog label{display:grid;gap:4px;font-weight:700}
-dialog label small{font-weight:400;color:var(--soft)}
-dialog label.ck{display:flex;font-weight:400}
-dialog input,dialog select,dialog textarea{font-size:18px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);min-height:50px;font-weight:400;width:100%}
-dialog input[type=checkbox]{width:24px;min-height:0}
-.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
-.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-@media(max-width:480px){.two,.three{grid-template-columns:minmax(0,1fr)}}
-.ok{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
-#dia{width:min(680px,94vw)}
-.detail{padding:20px;background:var(--panel)}
-.dhead{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;margin-bottom:14px}
-.dhead .btn{flex:none}
-.detail .ok{margin-top:14px}
-.ev{display:flex;flex-wrap:wrap;gap:14px;background:var(--bg);border-radius:12px;padding:12px;margin-bottom:10px;border:0;border-left:10px solid}
-.ev time{font-size:24px;font-weight:700;min-width:3.4em}
-.ev time small{display:block;font-size:15px;font-weight:400;color:var(--soft)}
-.ev .evinfo{flex:1 1 220px}
-.ev b{font-size:20px;display:block}
-.ev .tp{display:inline-block;color:#fff;font-size:14px;font-weight:700;padding:2px 8px;border-radius:6px;margin:4px 0}
-.ev .meta{color:var(--soft);font-size:16px}
-.ev .desc{margin-top:6px;font-size:16px}
-.ev .tools{display:flex;gap:8px;flex-wrap:wrap;width:100%}
-.ev .tools button{border:2px solid var(--line);background:var(--bg);padding:0 12px;font-size:15px;min-height:40px}
-.empty{color:var(--soft);margin:0}
-.loginbox{padding:22px;display:grid;gap:14px}
-.loginbox .tabs{margin:0}
-.loginbox form{padding:0}
-.conta{display:grid;gap:10px}
-.conta button{text-align:left;border:2px solid var(--line);background:var(--panel);padding:12px 14px}
-.conta b{display:block;font-size:19px}
-.conta span{font-size:15px;color:var(--soft)}
-.linkbtn{background:none;border:0;color:var(--acc);text-decoration:underline;min-height:40px;padding:0;text-align:left}
-
-/* Avisos */
-#toasts{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:grid;gap:8px;z-index:200;width:min(92vw,460px)}
-.toast{background:#18202a;color:#fff;padding:12px 16px;border-radius:10px;font-weight:700;box-shadow:0 6px 20px #0006;border-left:6px solid var(--good)}
-.toast.err{border-color:#ff6b61}
-
-/* Impressão */
-@media print{
-  header .hr,.adm,.demo,.unit label,.act,.legend,.hint,.nav button,#toasts,.search,.skip,#status,.tag{display:none!important}
-  body{font-size:12px;background:#fff;color:#000}
-  header{background:none;color:#000;padding:0}header p{color:#333}
-  .day{min-height:90px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .chip,.sw,.dots i{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .unit select{border:0;font-size:16px;appearance:none}
-}
-
-/* Ícones (Google Material Symbols) */
-.material-symbols-outlined{font-family:'Material Symbols Outlined';font-weight:400;font-style:normal;font-size:24px;line-height:1;letter-spacing:normal;text-transform:none;display:inline-block;white-space:nowrap;direction:ltr;vertical-align:middle;flex:none;-webkit-font-smoothing:antialiased;font-feature-settings:'liga';font-variation-settings:'FILL' 0,'wght' 500,'GRAD' 0,'opsz' 24;user-select:none}
-button:has(.material-symbols-outlined):not(.ev):not(.day),.tag:has(.material-symbols-outlined){display:inline-flex;align-items:center;justify-content:center;gap:6px}
-.views button .material-symbols-outlined{font-size:22px}
-.nav button .material-symbols-outlined{font-size:32px}
-.ev .tools button .material-symbols-outlined{font-size:20px}
-.tag .material-symbols-outlined{font-size:18px}
-.ev .meta{display:grid;gap:2px}
-.mi{display:flex;align-items:center;gap:6px}
-.mi .material-symbols-outlined{font-size:20px;color:var(--soft)}
-.day.today .num{font-variation-settings:normal}
-
-/* ===== Celular: navegação embaixo, cabeçalho e controles compactos ===== */
-@media(max-width:700px){
-  body{padding-bottom:84px;font-size:17px}
-  header{padding:12px 0}
-  header .wrap{flex-wrap:nowrap;gap:10px}
-  header h1{font-size:20px}
-  header p{font-size:13px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .hr{flex-wrap:nowrap;gap:8px;flex:none}
-  .icon{width:44px;min-height:44px}
-  .hbtn{min-height:44px;padding:0 12px}
-  .hbtn .lbl{display:none}
-  .views{position:fixed;left:0;right:0;bottom:0;z-index:50;border-radius:0;padding:6px 6px calc(6px + env(safe-area-inset-bottom));display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;background:var(--head);box-shadow:0 -2px 12px #0005}
-  .views button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;padding:6px 2px;min-height:56px;border-radius:12px}
-  .views button[aria-pressed=true]{background:#fff;color:#173a5e}
-  .unit{padding:12px 0 0;gap:8px;flex-wrap:nowrap}
-  .unit label{display:none}
-  .unit select{flex:1;font-size:18px;min-height:48px}
-  .tag{flex:none;font-size:13px}
-  .bar{padding:10px 0 6px;gap:8px;flex-wrap:wrap}
-  .nav{gap:6px;flex:1 1 100%;justify-content:space-between}
-  .nav button{width:44px;min-height:44px}
-  .nav h2{font-size:22px;min-width:0;flex:1;white-space:nowrap}
-  .act{flex:1 1 100%;gap:8px;flex-wrap:nowrap}
-  #hoje{flex:1}
-  .act .btn{min-height:44px;padding:0 12px}
-  .hint{display:none}
-  .legend{flex-wrap:nowrap;overflow-x:auto;padding:4px 0 10px;gap:6px;scrollbar-width:none;margin-inline:-16px;padding-inline:16px}
-  .legend::-webkit-scrollbar{display:none}
-  .legend button{min-height:38px;font-size:14px;padding:0 10px;flex:none;gap:6px}
-  .legend .sw{width:14px;height:14px}
-  #novo{position:fixed;right:16px;bottom:88px;z-index:60;min-height:56px;border-radius:999px;padding:0 20px;box-shadow:0 4px 14px #0006;background:var(--gold);border-color:var(--gold);color:#1d1600}
-  #novo .lbl{display:inline}
-  .search{flex-direction:column}
-  .search input{flex:none;width:100%}
-  .search .btn{width:100%}
-  #toasts{bottom:150px}
-  .detail .ok .btn{flex:1}
-}
-
-/* ===== v4: marcos, divisões, hierarquia ===== */
-.unit select#divisao{font-size:18px;min-height:52px}
-.ck.mini{min-height:36px;font-size:15px;color:var(--soft);flex-basis:100%}
-.ck.mini input{width:20px;height:20px}
-.numrow{display:flex;align-items:center;justify-content:space-between;gap:4px}
-.star{color:#7c4dff;line-height:1}
-.star .material-symbols-outlined{font-size:16px;font-variation-settings:'FILL' 1,'wght' 500,'GRAD' 0,'opsz' 20}
-.day.marc{background:color-mix(in srgb,var(--pc) 22%,var(--bg))}
-.day.marc.out{background:color-mix(in srgb,var(--pc) 10%,var(--panel))}
-.day.today.marc{background:color-mix(in srgb,var(--pc) 22%,var(--today))}
-.faixa{display:block;font-size:12px;font-weight:700;line-height:1.25;padding:2px 5px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:18px}
-.mk{display:inline-block;font-size:13px;font-weight:700;padding:1px 8px;border-radius:6px;margin-left:6px;vertical-align:middle}
-.dvtag{display:inline-block;font-size:12px;font-weight:700;padding:0 6px;border-radius:5px;vertical-align:middle}
-.ev .tp.dv{margin-left:4px}
-.ev time.all{font-size:17px;line-height:1.15;min-width:3.4em;text-align:center}
-.banner{display:flex;gap:10px;align-items:center;background:var(--bg);border-left:10px solid;border-radius:12px;padding:10px 12px;margin-bottom:10px}
-.banner small{display:block;color:var(--soft);font-size:14px}
-.banner .material-symbols-outlined{color:var(--soft)}
-.orient{background:var(--panel);border-radius:12px;padding:6px 14px;margin:0 0 14px}
-.orient summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
-.orient ul{margin:0 0 8px;padding-left:20px}
-.orient li{margin:4px 0}
-.orient small{color:var(--soft)}
-.chips{border:2px solid var(--line);border-radius:10px;padding:8px 12px;margin:0}
-.chips legend{font-weight:700;padding:0 6px}
-.chips legend small{font-weight:400;color:var(--soft)}
-#fDivs{display:flex;flex-wrap:wrap;gap:8px}
-dialog label.chk{display:inline-flex;font-weight:700;cursor:pointer}
-.chk input{position:absolute;opacity:0;width:1px;min-height:0}
-.chk span{display:inline-block;padding:6px 14px;border-radius:999px;border:2px solid var(--line);min-height:40px;line-height:26px}
-.chk input:checked+span{background:var(--prim);color:var(--prim-ink);border-color:var(--prim)}
-.chk input:focus-visible+span{outline:3px solid var(--gold);outline-offset:2px}
-.yearbar{display:flex;align-items:center;gap:10px;padding:16px 0 4px}
-.yearbar h2{margin:0;font-size:30px;min-width:3.5em;text-align:center}
-.yearbar button{width:48px;border:2px solid var(--line);background:var(--bg)}
-#marcosView h3{font-size:22px;margin:26px 0 10px}
-#marcosView{padding-bottom:40px}
-.mform{background:var(--panel);border-radius:14px;padding:14px;margin-top:10px;display:grid;gap:10px}
-.mform textarea{width:100%;font-size:18px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);flex:1 1 100%}
-.fld{display:grid;gap:2px;font-weight:700;font-size:15px;flex:1 1 150px}
-.fld.grow{flex:2 1 260px}
-.fld input,.fld select{font-size:18px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);min-height:50px;font-weight:400;width:100%}
-.fld input[type=color]{padding:2px}
-.mrow{display:flex;align-items:center;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)}
-.mrow:last-child{border-bottom:0}
-.mtxt{flex:1 1 auto}
-.mtxt small{display:block;color:var(--soft);font-size:14px}
-.rowbtns{display:flex;gap:6px;flex:none}
-.rowbtns .btn{min-height:42px;padding:0 12px}
-.unitrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-left:var(--ind,0)}
-.unitrow input,.unitrow select{font-size:17px;padding:8px 10px;border:2px solid var(--line);border-radius:10px;background:var(--bg);min-height:46px;flex:1 1 170px}
 .card .ck small{color:var(--soft);font-size:13px}
-
-@media(max-width:700px){
-  .unit{flex-wrap:wrap}
-  .unit select{flex:1 1 45%}
-  .unit select#divisao{flex:1 1 40%}
-  .rowbtns .btn{padding:0 10px}
-  .faixa{font-size:0;min-height:6px;padding:0;height:6px}
-  .star{display:none}
-  .mrow{flex-wrap:wrap}
-}
-@media print{
-  .orient,.views,#marcosView{display:none!important}
-  .faixa{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .day.marc{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-}
-
-@media(max-width:700px){
-  .unit select#unidade{flex:1 1 100%}
-  .unit select#divisao{flex:1 1 55%}
-  .adm{font-size:14px}
-  .adm .wrap{flex-wrap:nowrap;gap:8px}
-  .adm button{min-height:36px;flex:none}
-  .mrow{flex-wrap:nowrap;align-items:flex-start}
-  .mrow .sw{margin-top:6px}
-  .mrow .rowbtns{flex-direction:column}
-}
-.admbtns{display:flex;gap:8px;flex-wrap:wrap}
-
 .conv{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--bg);border:2px dashed var(--line);font-size:16px;display:grid;gap:6px}
 .conv.ok{border:0;color:var(--good);font-weight:700;display:flex;gap:6px;align-items:center;padding:4px 0;background:none}
 .conv code{font-size:20px;font-weight:700;letter-spacing:.08em;background:var(--panel);padding:2px 8px;border-radius:6px}
 .rowbtns2{display:flex;gap:8px;flex-wrap:wrap}
 .rowbtns2 .btn{min-height:42px;padding:0 12px;font-size:15px}
-
-/* ===== botão de ajuda (i) ===== */
-.info{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;min-height:32px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--acc);vertical-align:middle;flex:none}
-.info:hover{background:var(--panel)}
-.info .material-symbols-outlined{font-size:22px;font-variation-settings:'FILL' 1,'wght' 500,'GRAD' 0,'opsz' 24}
-.lt{display:flex;align-items:center;gap:2px;flex-wrap:wrap}
-#mes+.info,.nav .info{margin-left:-4px}
-h3 .info{margin-left:2px}
-.hint .info{margin-right:2px}
-.ajuda-txt{margin:0;white-space:pre-line;font-size:18px;line-height:1.55}
-#ajuda{width:min(520px,94vw)}
-summary .info{margin-left:4px}
-@media(max-width:700px){.nav .info{width:36px;min-height:36px}.unit .info{margin-left:0}}
-@media print{.info{display:none!important}}
-.lt small{margin-left:4px}
-
-/* ===== paleta de cores ===== */
-.paleta{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.row .paleta{flex:1 1 100%;order:9;padding-top:4px}
-.pal{position:relative;display:inline-block;cursor:pointer}
-.pal input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}
-.pal span{display:block;width:36px;height:36px;border-radius:10px;box-shadow:inset 0 0 0 1px #0003;position:relative;transition:transform .1s}
-.pal:hover span{transform:scale(1.08)}
-.pal input:checked+span{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--ink)}
-.pal input:checked+span::after{content:'';position:absolute;left:50%;top:46%;width:14px;height:8px;border-left:3px solid var(--ck,#fff);border-bottom:3px solid var(--ck,#fff);transform:translate(-50%,-50%) rotate(-45deg)}
-.pal input:focus-visible+span{outline:3px solid var(--gold);outline-offset:4px}
-.fld .paleta{padding:6px 0}
-@media(max-width:700px){.pal span{width:40px;height:40px}}
-
-/* ===== ajustes de celular (v12) ===== */
-.nav .info{width:32px;min-height:32px;border:0;background:transparent;color:var(--acc);padding:0;border-radius:50%}
-.admbtns button{display:inline-flex;align-items:center;gap:4px}
 .admbtns .material-symbols-outlined{font-size:20px}
-@media(max-width:700px){
-  /* "Nova atividade" volta para a linha de botões, em vez de flutuar sobre o calendário */
-  #novo{position:static;box-shadow:none;background:var(--prim);border-color:var(--prim);color:var(--prim-ink);min-height:44px;border-radius:10px;padding:0 14px;z-index:auto;flex:none}
-  .nav .info{width:34px;min-height:34px;border:0;background:transparent}
-  /* faixa amarela compacta */
-  .adm .wrap{padding-block:4px;gap:8px;flex-wrap:nowrap}
-  #admTxt{flex:1;min-width:0;font-size:13px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-  .admbtns{flex:none;flex-wrap:nowrap}
-  .admbtns button{width:40px;min-height:40px;padding:0;justify-content:center;border-radius:10px}
-  .admbtns .lbl{display:none}
+#admTabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;max-width:1000px}
+#admTabs button{display:flex;align-items:center;justify-content:center;gap:8px;padding:0 12px;min-height:52px}
+#admTabs .ts{display:none}
+.conv.ok .btn{
+  margin-left:auto;
+  min-height:40px;
+  padding:0 12px;
+  font-size:15px;
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  color:var(--acc);
+  font-weight:700
+}
+@media(max-width:700px){ /* celular */
   .admbtns .material-symbols-outlined{font-size:22px}
+  #admTabs{max-width:none;gap:4px}
+  #admTabs button{flex-direction:column;gap:2px;min-height:60px;line-height:1.15;font-size:12px;padding:6px 2px}
+  #admTabs .tl{display:none}
+  #admTabs .ts{display:inline}
+  #admTabs .material-symbols-outlined{font-size:24px}
 }
 
-.nav .info .material-symbols-outlined{font-size:22px}
-@media(max-width:700px){
-  .unit select#unidade{flex:1 1 calc(100% - 50px)}
-  .unit .info{margin:0}
+/* ======================================================================
+   15. Admin → Estrutura (árvore)
+   Explicação, árvore de divisões e níveis.
+   ====================================================================== */
+.intro{
+  display:flex;
+  gap:12px;
+  align-items:flex-start;
+  background:var(--panel);
+  border-left:6px solid var(--gold);
+  border-radius:12px;
+  padding:12px 14px;
+  font-size:16px
 }
-
-/* ===== Minha conta (substitui a faixa amarela) ===== */
-.conta-id{display:flex;gap:12px;align-items:center}
-.conta-id .material-symbols-outlined{font-size:44px;color:var(--acc)}
-.conta-id b{display:block;font-size:20px}
-.conta-id small{color:var(--soft);font-size:15px;word-break:break-all}
-.conta-p{margin:0;font-size:17px}
-.contabtns{justify-content:space-between}
-.contabtns .btn{display:inline-flex;align-items:center;gap:6px}
-#conta{display:inline-flex;align-items:center;gap:6px}
-@media(max-width:700px){#conta{width:44px;min-height:44px;padding:0;justify-content:center}}
-
-/* ===== Admin → Estrutura (árvore) ===== */
-.intro{display:flex;gap:12px;align-items:flex-start;background:var(--panel);border-left:6px solid var(--gold);border-radius:12px;padding:12px 14px;font-size:16px}
 .intro .material-symbols-outlined{color:var(--gold);font-variation-settings:'FILL' 1,'wght' 500,'GRAD' 0,'opsz' 24}
 .treehead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:18px 0 8px}
 .treehead h3{margin:0!important}
 .treehead .btn,.nodebtns .btn{display:inline-flex;align-items:center;gap:4px}
 .tree2{display:grid;gap:8px}
-.node{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--panel);border-radius:12px;padding:10px 12px;margin-left:calc(var(--d,0)*26px);border-left:5px solid color-mix(in srgb,var(--acc) calc(100% - var(--d,0)*14%),var(--panel))}
+.node{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  flex-wrap:wrap;
+  background:var(--panel);
+  border-radius:12px;
+  padding:10px 12px;
+  margin-left:calc(var(--d,0)*26px);
+  border-left:5px solid color-mix(in srgb,var(--acc) calc(100% - var(--d,0)*14%),var(--panel))
+}
 .nodeico{color:var(--soft);display:flex}
 .nodetxt{flex:1 1 180px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .nodetxt b{font-size:18px}
@@ -385,19 +745,30 @@ summary .info{margin-left:4px}
 .nodebtns{display:flex;gap:6px;flex-wrap:wrap}
 .nodebtns .btn{min-height:42px;padding:0 12px;font-size:15px}
 .nivdet{margin-top:22px;background:var(--panel);border-radius:12px;padding:6px 14px 14px}
-.nivdet summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;gap:6px}
-#unDlg label small{font-weight:400;color:var(--soft)}
-@media(max-width:700px){
+.nivdet summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;gap:6px;list-style:none}
+.nivdet summary::-webkit-details-marker{display:none}
+.nivdet summary::after{
+  content:'expand_more';
+  font-family:'Material Symbols Outlined';
+  font-size:28px;
+  line-height:1;
+  margin-left:auto;
+  color:var(--acc);
+  font-feature-settings:'liga';
+  transition:transform .15s
+}
+.nivdet[open] summary::after{transform:rotate(180deg)}
+@media(max-width:700px){ /* celular */
   .node{margin-left:calc(var(--d,0)*14px)}
   .nodebtns{flex:1 1 100%;justify-content:flex-end}
   .treehead .btn{flex:1 1 100%}
+  .twocol .treehead .btn{flex:none;min-height:42px;padding:0 14px}
 }
-@media(max-width:1000px){#conta .lbl{display:none}#conta{width:48px;min-height:48px;padding:0;justify-content:center}}
 
-/* ===== Admin → Tipos e divisões (compacto) ===== */
-.twocol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start}
-.twocol .treehead{margin-top:0}
-.twocol h3{font-size:20px}
+/* ======================================================================
+   16. Admin → Tipos e divisões (compacto)
+   Duas colunas com linhas compactas.
+   ====================================================================== */
 .dense{background:var(--panel);border-radius:12px;padding:4px 10px}
 .drow{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);min-height:50px}
 .drow:last-child{border-bottom:0}
@@ -407,25 +778,11 @@ summary .info{margin-left:4px}
 .drow .nodebtns{flex:none;flex-wrap:nowrap}
 .drow .nodebtns .btn{width:40px;min-height:40px;padding:0;justify-content:center}
 .dvtag.big{font-size:14px;padding:3px 10px;border-radius:7px;min-width:44px;text-align:center;flex:none}
-#itDlg label small{font-weight:400;color:var(--soft)}
-@media(max-width:900px){.twocol{grid-template-columns:minmax(0,1fr);gap:8px}}
-@media(max-width:700px){.twocol .treehead{flex-wrap:nowrap}.twocol .treehead .btn{flex:none;min-height:42px;padding:0 14px}}
 
-/* ===== menu da Administração ===== */
-#admTabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;max-width:1000px}
-#admTabs button{display:flex;align-items:center;justify-content:center;gap:8px;padding:0 12px;min-height:52px}
-#admTabs .ts{display:none}
-@media(max-width:700px){
-  #admTabs{max-width:none;gap:6px}
-  #admTabs button{flex-direction:column;gap:2px;padding:6px 4px;min-height:60px;font-size:14px;line-height:1.15}
-  #admTabs .tl{display:none}
-  #admTabs .ts{display:inline}
-  #admTabs .material-symbols-outlined{font-size:24px}
-}
-.legend .info{display:inline-flex;align-items:center;justify-content:center;width:34px;min-height:34px;height:34px;padding:0;border:0;border-radius:50%;background:transparent;font-size:inherit;flex:none}
-.legend .info .material-symbols-outlined{font-size:22px}
-
-/* ===== importar planilha ===== */
+/* ======================================================================
+   17. Admin → Importar planilha, copiar ano e zona de perigo
+   Importador de CSV, prévia, copiar ano e o bloco vermelho de "zerar dados".
+   ====================================================================== */
 .impbox{display:grid;gap:16px;margin-top:14px}
 .filebtn{display:inline-flex;align-items:center;gap:6px;cursor:pointer;min-height:42px;padding:0 12px;font-size:15px;border-radius:10px}
 .impprev{background:var(--panel);border-radius:14px;padding:14px 16px;display:grid;gap:10px}
@@ -436,34 +793,40 @@ summary .info{margin-left:4px}
 .impcount b{font-size:20px}
 .implist{margin:0;padding-left:20px}
 .impav{background:var(--bg);border-radius:10px;padding:6px 12px}
-.impav summary{cursor:pointer;font-weight:700;min-height:40px;display:flex;align-items:center;gap:6px;color:#8a5a00}
+.impav summary{cursor:pointer;font-weight:700;min-height:40px;display:flex;align-items:center;gap:6px;color:#8a5a00;list-style:none}
 .impav ul{margin:0 0 8px;padding-left:20px;font-size:15px}
-
-/* ===== zona de perigo ===== */
-.perigo{margin-top:28px;border:3px solid var(--bad);border-radius:14px;padding:14px 16px;display:grid;gap:10px;background:color-mix(in srgb,var(--bad) 7%,var(--bg))}
+.perigo{
+  margin-top:28px;
+  border:3px solid var(--bad);
+  border-radius:14px;
+  padding:14px 16px;
+  display:grid;
+  gap:10px;
+  background:color-mix(in srgb,var(--bad) 7%,var(--bg))
+}
 .perigo h3{margin:0!important;color:var(--bad);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .perigo .ck{align-items:flex-start;min-height:0}
 .perigo .ck input{margin-top:3px}
 .perigo input#zConf{font-size:18px;padding:10px 12px;border:2px solid var(--bad);border-radius:10px;background:var(--bg);min-height:48px}
 .perigo .btn.bad{display:inline-flex;align-items:center;gap:6px}
-
-.chk .dot{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:7px;vertical-align:middle;box-shadow:inset 0 0 0 1px #0003}
-#fTipo{display:flex;flex-wrap:wrap;gap:8px}
-
-/* ===== redefinir senha ===== */
-.conv.ok .btn{margin-left:auto;min-height:40px;padding:0 12px;font-size:15px;display:inline-flex;align-items:center;gap:4px;color:var(--acc);font-weight:700}
-.senhabox{background:var(--panel);border:2px dashed var(--line);border-radius:12px;padding:14px;text-align:center}
-.senhabox code{font-size:30px;font-weight:700;letter-spacing:.14em;word-break:break-all}
-
-/* ===== copiar ano / resumo ===== */
 .copybox{background:var(--panel);border-radius:14px;padding:14px 16px;display:grid;gap:10px;margin-top:8px}
 .copybox .ck{align-items:flex-start;min-height:0}
 .copybox .ck input{margin-top:3px}
-.restxt{width:100%;font:16px/1.45 "Atkinson Hyperlegible",system-ui,sans-serif;padding:12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical}
-#resumoDlg{width:min(620px,94vw)}
-#resumoDlg .row .fld{flex:1 1 180px}
+.impav summary::-webkit-details-marker{display:none}
+.impav summary::after{
+  content:'expand_more';
+  font-family:'Material Symbols Outlined';
+  font-size:24px;
+  line-height:1;
+  margin-left:auto;
+  font-feature-settings:'liga'
+}
+.impav[open] summary::after{transform:rotate(180deg)}
 
-/* ===== histórico ===== */
+/* ======================================================================
+   18. Admin → Histórico de alterações
+   Lista de mudanças feitas por cada pessoa.
+   ====================================================================== */
 .hfiltro{margin:6px 0 12px;display:flex;flex-wrap:wrap;gap:8px}
 .hfiltro button{min-height:40px;padding:0 14px;font-size:15px}
 .hlista{display:grid;gap:8px}
@@ -478,91 +841,76 @@ summary .info{margin-left:4px}
 .hmud span{color:var(--soft)}
 .hmud i{font-style:normal;color:var(--soft)}
 .hitem time{flex:none;color:var(--soft);font-size:14px;white-space:nowrap}
-@media(max-width:700px){#admTabs{gap:4px}#admTabs button{font-size:12px;padding:6px 2px}.hitem{flex-wrap:wrap}.hitem time{width:100%;padding-left:34px}}
-#resumoDlg .fld{display:grid;gap:4px}
-#resumoDlg .fld select{width:100%}
-#folhaDlg{width:min(560px,94vw)}#folhaDlg .fld{display:grid;gap:4px}#folhaDlg .fld select{width:100%}#folhaDlg .dhead h3{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+@media(max-width:700px){ /* celular */
+  .hitem{flex-wrap:wrap}
+  .hitem time{width:100%;padding-left:34px}
+}
 
-/* ===== caixas que abrem e fecham: mostrar que são clicáveis ===== */
-.orient{border:2px solid var(--line);border-radius:12px;padding:0 14px}
-.orient summary{list-style:none;cursor:pointer;user-select:none;background:none}
+/* ======================================================================
+   19. Caixas que abrem e fecham (details/summary)
+   Setinha que gira para mostrar que é clicável: orientações, filtros, níveis e avisos da importação.
+   ====================================================================== */
+.orient{background:var(--panel);border-radius:12px;padding:0 14px;margin:0 0 14px;border:2px solid var(--line)}
+.orient summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;list-style:none;user-select:none;background:none}
+.orient ul{margin:0 0 8px;padding-left:20px}
+.orient li{margin:4px 0}
+.orient small{color:var(--soft)}
 .orient summary::-webkit-details-marker{display:none}
-.orient summary::after{content:'expand_more';font-family:'Material Symbols Outlined';font-size:28px;line-height:1;margin-left:auto;color:var(--acc);font-feature-settings:'liga';transition:transform .15s}
+.orient summary::after{
+  content:'expand_more';
+  font-family:'Material Symbols Outlined';
+  font-size:28px;
+  line-height:1;
+  margin-left:auto;
+  color:var(--acc);
+  font-feature-settings:'liga';
+  transition:transform .15s
+}
 .orient[open] summary::after{transform:rotate(180deg)}
-@media (hover:hover){.orient:not([open]):hover{background:color-mix(in srgb,var(--acc) 7%,var(--panel))}}
 .orient[open] summary{border-bottom:1px solid var(--line);margin-bottom:8px}
-.nivdet summary{list-style:none;cursor:pointer}
-.nivdet summary::-webkit-details-marker{display:none}
-.nivdet summary::after{content:'expand_more';font-family:'Material Symbols Outlined';font-size:28px;line-height:1;margin-left:auto;color:var(--acc);font-feature-settings:'liga';transition:transform .15s}
-.nivdet[open] summary::after{transform:rotate(180deg)}
-.impav summary{list-style:none;cursor:pointer}
-.impav summary::-webkit-details-marker{display:none}
-.impav summary::after{content:'expand_more';font-family:'Material Symbols Outlined';font-size:24px;line-height:1;margin-left:auto;font-feature-settings:'liga'}
-.impav[open] summary::after{transform:rotate(180deg)}
-
-/* ===== logo ===== */
-.brand{display:flex;align-items:center;gap:12px;min-width:0}
-.logo{flex:none;width:46px;height:46px;border-radius:12px;background:#fff;padding:5px;box-shadow:0 1px 4px #0004}
-.brand h1,.brand p{min-width:0}
-@media(max-width:700px){.logo{width:40px;height:40px;padding:4px;border-radius:10px}.brand{gap:10px}}
-
-
-/* ===== v38: celular mais compacto (calendário sobe) e áreas de toque de 44 px ===== */
-.info{position:relative}
-.info::after{content:'';position:absolute;inset:-6px}           /* área de toque 44 px sem aumentar o desenho */
-@media(max-width:700px){
-  .unit{padding:8px 0 0;gap:8px}
-  .unit select{min-height:46px;font-size:17px;padding:4px 10px}
-  .unit select#divisao{flex:1 1 100%}
-  #podeTag{display:none}
-  .bar{flex-wrap:nowrap;gap:6px;padding:8px 0 2px}
-  .nav{flex:1 1 auto;gap:2px;min-width:0}
-  .nav h2{font-size:20px;flex:1 1 auto}
-  .nav button{width:42px;min-height:44px}
-  .nav .info{display:none}
-  .act{flex:none;gap:6px}
-  #hoje{flex:none}
-  .act .btn{min-height:44px;padding:0 12px}
-  #novo{width:48px;padding:0;justify-content:center}
-  #novo .lbl{display:none}
-  .legend{padding:2px 0 8px}
-  .legend button{min-height:44px}
-}
-
-/* correções do bloco v38 */
-.hoje-ic{display:none}
-@media(max-width:700px){
-  #nav .info{display:none}                                   /* mais específico que a regra de ícones em botões */
-  .legend{padding-block:2px 8px}                              /* mantém o recuo lateral da legenda */
-  #hoje{width:46px;padding:0;justify-content:center}
-  #hoje .lbl{display:none}
-  #hoje .hoje-ic{display:inline-block}
-  .nav button{width:38px}
-  .nav h2{font-size:clamp(15px,4.5vw,20px);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-}
-@media(max-width:700px){.legend{padding-inline:16px;scroll-padding-inline:16px}}
-
-
-/* ===== v44: trecho do título nas células do mês (celular) ===== */
-.chip .ch{font-style:normal}
-.more.mm{display:none}
-@media(max-width:700px){
-  .day{min-height:84px;padding:3px 2px;align-items:stretch;gap:2px}
-  .numrow{justify-content:center}
-  .chip{display:block;font-size:10px;line-height:1.25;padding:2px 3px;border-radius:4px;font-weight:700;letter-spacing:-.1px}
-  .chip .ch{display:none}                 /* sem a hora: sobra espaço para o título */
-  .chip.c3,.more.dd{display:none}         /* no celular: 2 atividades + "+N" */
-  .more.mm{display:block;font-size:11px;text-align:center;line-height:1.1}
-  .dots{display:none}
-  .faixa{height:5px}
-}
-
-.chip .tg{font-style:normal}
-@media(max-width:700px){.chip .tg{display:none}}
-
-/* ===== v47: acordeão "Filtros" (calendário + divisão) ===== */
-.filtros .unit{padding:10px 0 14px}
 .filtros[open] summary{margin-bottom:0}
-
-/* orientações do mês ficam abaixo do calendário */
+.filtros{border-color:var(--soft);padding:0 20px;margin-top:16px}
+.filtros summary{min-height:56px;font-weight:400}
+.filtros summary b{font-weight:700;margin-right:.35em}
+.filtros summary::after{-webkit-text-stroke:.8px currentColor}
 #calView .orient{margin:14px 0 0}
+@media(hover:hover){
+  .orient:not([open]):hover{background:color-mix(in srgb,var(--acc) 7%,var(--panel))}
+}
+
+/* ======================================================================
+   20. Avisos (toasts)
+   Mensagens que aparecem por alguns segundos.
+   ====================================================================== */
+#toasts{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:grid;gap:8px;z-index:200;width:min(92vw,460px)}
+.toast{
+  background:#18202a;
+  color:#fff;
+  padding:12px 16px;
+  border-radius:10px;
+  font-weight:700;
+  box-shadow:0 6px 20px #0006;
+  border-left:6px solid var(--good)
+}
+.toast.err{border-color:#ff6b61}
+@media(max-width:700px){ /* celular */
+  #toasts{bottom:150px}
+}
+
+/* ======================================================================
+   21. Impressão
+   Tudo o que muda quando se imprime o calendário (esconde menus e botões, mantém as cores).
+   ====================================================================== */
+@media print{
+  header .hr,.adm,.demo,.unit label,.act,.legend,.hint,.nav button,#toasts,.search,.skip,#status,.tag{display:none!important}
+  body{font-size:12px;background:#fff;color:#000}
+  header{background:none;color:#000;padding:0}
+  header p{color:#333}
+  .day{min-height:90px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .chip,.sw,.dots i{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .unit select{border:0;font-size:16px;appearance:none}
+  .orient,.views,#marcosView{display:none!important}
+  .faixa{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .day.marc{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .info{display:none!important}
+}
