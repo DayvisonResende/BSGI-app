@@ -2,6 +2,11 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<!-- O GitHub Pages não deixa configurar cabeçalhos HTTP (ex.: X-Frame-Options), então esta é a defesa
+     possível aqui contra "clickjacking": se alguém tentar abrir o app dentro de um <iframe> de outro
+     site (para disfarçar botões por cima e enganar um clique de administrador), ele sai do quadro
+     sozinho e abre na aba de verdade. -->
+<script>if (window.top !== window.self) window.top.location = window.self.location.href;</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nittei</title>
 <meta name="description" content="Nittei — agenda de atividades da comunidade, por unidade.">
@@ -18,7 +23,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
 <!-- Só os ícones que o app usa (33 KB). Ao usar um ícone NOVO, acrescente o nome em icon_names (ordem alfabética). -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400..700,0..1,0&amp;icon_names=account_circle,account_tree,add,calendar_month,celebration,check_circle,check,chevron_left,chevron_right,close,content_copy,contrast,database,date_range,delete,delete_forever,download,edit,event,event_available,expand_more,flag,folder_open,group,groups,history,hourglass_top,info,install_mobile,key,label,lightbulb,list,location_on,lock_reset,login,logout,palette,person,picture_as_pdf,refresh,schedule,settings,share,star,subdirectory_arrow_right,temple_buddhist,today,upload,upload_file,visibility,warning&amp;display=block">
-<link rel="stylesheet" href="style.css?v=59">
+<link rel="stylesheet" href="style.css?v=60">
 </head>
 <body>
 
@@ -308,51 +313,51 @@
   </div>
 </dialog>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=59"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js" integrity="sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug" crossorigin="anonymous"></script>
+<script src="config.js?v=60"></script>
 <!-- modulos:inicio (gerado por "npm run sincronizar"; não edite à mão) -->
 <script type="importmap">
 {
   "imports": {
-    "./js/admin/comum.js": "./js/admin/comum.js?v=59",
-    "./js/admin/csv.js": "./js/admin/csv.js?v=59",
-    "./js/admin/dados.js": "./js/admin/dados.js?v=59",
-    "./js/admin/estrutura.js": "./js/admin/estrutura.js?v=59",
-    "./js/admin/historico.js": "./js/admin/historico.js?v=59",
-    "./js/admin/index.js": "./js/admin/index.js?v=59",
-    "./js/admin/pessoas.js": "./js/admin/pessoas.js?v=59",
-    "./js/admin/tipos.js": "./js/admin/tipos.js?v=59",
-    "./js/ajuda.js": "./js/ajuda.js?v=59",
-    "./js/ambiente.js": "./js/ambiente.js?v=59",
-    "./js/api/comum.js": "./js/api/comum.js?v=59",
-    "./js/api/demo.js": "./js/api/demo.js?v=59",
-    "./js/api/index.js": "./js/api/index.js?v=59",
-    "./js/api/supabase.js": "./js/api/supabase.js?v=59",
-    "./js/carga.js": "./js/carga.js?v=59",
-    "./js/consultas.js": "./js/consultas.js?v=59",
-    "./js/credenciais.js": "./js/credenciais.js?v=59",
-    "./js/dominio.js": "./js/dominio.js?v=59",
-    "./js/estado.js": "./js/estado.js?v=59",
-    "./js/paleta.js": "./js/paleta.js?v=59",
-    "./js/principal.js": "./js/principal.js?v=59",
-    "./js/pwa.js": "./js/pwa.js?v=59",
-    "./js/render.js": "./js/render.js?v=59",
-    "./js/telas/calendario.js": "./js/telas/calendario.js?v=59",
-    "./js/telas/dia.js": "./js/telas/dia.js?v=59",
-    "./js/telas/folha.js": "./js/telas/folha.js?v=59",
-    "./js/telas/form.js": "./js/telas/form.js?v=59",
-    "./js/telas/lista.js": "./js/telas/lista.js?v=59",
-    "./js/telas/login.js": "./js/telas/login.js?v=59",
-    "./js/telas/marcos.js": "./js/telas/marcos.js?v=59",
-    "./js/telas/navegacao.js": "./js/telas/navegacao.js?v=59",
-    "./js/telas/proximas.js": "./js/telas/proximas.js?v=59",
-    "./js/tema.js": "./js/tema.js?v=59",
-    "./js/ui.js": "./js/ui.js?v=59",
-    "./js/util.js": "./js/util.js?v=59"
+    "./js/admin/comum.js": "./js/admin/comum.js?v=60",
+    "./js/admin/csv.js": "./js/admin/csv.js?v=60",
+    "./js/admin/dados.js": "./js/admin/dados.js?v=60",
+    "./js/admin/estrutura.js": "./js/admin/estrutura.js?v=60",
+    "./js/admin/historico.js": "./js/admin/historico.js?v=60",
+    "./js/admin/index.js": "./js/admin/index.js?v=60",
+    "./js/admin/pessoas.js": "./js/admin/pessoas.js?v=60",
+    "./js/admin/tipos.js": "./js/admin/tipos.js?v=60",
+    "./js/ajuda.js": "./js/ajuda.js?v=60",
+    "./js/ambiente.js": "./js/ambiente.js?v=60",
+    "./js/api/comum.js": "./js/api/comum.js?v=60",
+    "./js/api/demo.js": "./js/api/demo.js?v=60",
+    "./js/api/index.js": "./js/api/index.js?v=60",
+    "./js/api/supabase.js": "./js/api/supabase.js?v=60",
+    "./js/carga.js": "./js/carga.js?v=60",
+    "./js/consultas.js": "./js/consultas.js?v=60",
+    "./js/credenciais.js": "./js/credenciais.js?v=60",
+    "./js/dominio.js": "./js/dominio.js?v=60",
+    "./js/estado.js": "./js/estado.js?v=60",
+    "./js/paleta.js": "./js/paleta.js?v=60",
+    "./js/principal.js": "./js/principal.js?v=60",
+    "./js/pwa.js": "./js/pwa.js?v=60",
+    "./js/render.js": "./js/render.js?v=60",
+    "./js/telas/calendario.js": "./js/telas/calendario.js?v=60",
+    "./js/telas/dia.js": "./js/telas/dia.js?v=60",
+    "./js/telas/folha.js": "./js/telas/folha.js?v=60",
+    "./js/telas/form.js": "./js/telas/form.js?v=60",
+    "./js/telas/lista.js": "./js/telas/lista.js?v=60",
+    "./js/telas/login.js": "./js/telas/login.js?v=60",
+    "./js/telas/marcos.js": "./js/telas/marcos.js?v=60",
+    "./js/telas/navegacao.js": "./js/telas/navegacao.js?v=60",
+    "./js/telas/proximas.js": "./js/telas/proximas.js?v=60",
+    "./js/tema.js": "./js/tema.js?v=60",
+    "./js/ui.js": "./js/ui.js?v=60",
+    "./js/util.js": "./js/util.js?v=60"
   }
 }
 </script>
 <!-- modulos:fim -->
-<script type="module" src="js/principal.js?v=59"></script>
+<script type="module" src="js/principal.js?v=60"></script>
 </body>
 </html>

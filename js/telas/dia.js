@@ -59,7 +59,9 @@ function textoEv(e) {
 function ics(e) {
   const dt = (d, h) => d.replace(/-/g, '') + 'T' + h.replace(':', '') + '00';
   const dd = d => d.replace(/-/g, '');
-  const t = s => String(s || '').replace(/[\\;,]/g, m => '\\' + m).replace(/\n/g, '\\n');
+  // escapa \;, primeiro e só por último as quebras de linha (\r\n, \r ou \n), senão um título
+  // importado com uma quebra de linha "crua" (ex.: de um CSV) injeta uma linha nova no .ics
+  const t = s => String(s || '').replace(/[\\;,]/g, m => '\\' + m).replace(/\r\n|\r|\n/g, '\\n');
   let ini, fim;
   if (e.hs === 'definido') {
     const f = e.fim || (() => { const [h, m] = e.ini.split(':').map(Number); return pad(Math.min(h + 1, 23)) + ':' + pad(m); })();
